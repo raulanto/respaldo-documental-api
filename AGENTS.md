@@ -415,6 +415,13 @@ ejecución en una base nueva:
 Al añadir un script nuevo: hazlo idempotente, conserva las columnas antiguas mientras
 haya que soportar rollback y documenta su lugar en esta tabla y en el README.
 
+**Port inicial a PostgreSQL:** `Database/PostgreSQL/001_autentificacion.sql` y
+`Database/PostgreSQL/002_documentos.sql` son equivalentes solo a las tablas base de los
+dos primeros scripts de SQL Server. No incluyen las migraciones manuales posteriores ni
+hacen que la API sea compatible con PostgreSQL; EF Core, Dapper y Audit.NET aún dependen
+de SQL Server. Los identificadores PascalCase van entre comillas para conservar sus
+nombres; las consultas Dapper deberán adaptarse al dialecto y a esos identificadores.
+
 ---
 
 ### 4.9 `Proyectos/` — colecciones de blogs/documentos existentes

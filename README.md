@@ -67,6 +67,13 @@ La tabla de auditoría debe existir en el esquema `autentificacion` y llamarse
 La API **no ejecuta migraciones ni modifica el esquema**: EF Core solo mapea tablas
 existentes. Ejecuta los scripts de `Database/` en este orden:
 
+> **PostgreSQL:** existe un port inicial del esquema base en
+> [`Database/PostgreSQL/`](./Database/PostgreSQL/), en el mismo orden de ejecución que los
+> dos primeros scripts de SQL Server. Solo cubre las tablas de `autentificacion.sql` y
+> `documentos.sql`; no incluye los cambios posteriores del esquema. La API todavía no
+> puede conectarse a PostgreSQL: EF Core, Dapper y Audit.NET siguen configurados para SQL
+> Server. No lo uses para producción ni como reemplazo del esquema completo.
+
 1. `autentificacion.sql` — usuarios, roles, permisos, refresh tokens y auditoría.
 2. `documentos.sql` — `Blogs`, `Etiquetas`, `BlogEtiquetas`, `BlogMedia`,
    `BlogEnlaces`, `BlogInvitaciones` y `BlogAccesosLog`.
