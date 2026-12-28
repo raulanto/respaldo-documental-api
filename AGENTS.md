@@ -214,7 +214,8 @@ distintas. Ver [CIRCULARES_FLUJO.md](./CIRCULARES_FLUJO.md).
 
 - `AuthService`: login por usuario o correo, registro (sin roles por defecto), rotación de
   refresh tokens (el anterior se revoca al refrescar), cambio de contraseña (la propia, o la
-  de otro usuario con `usuarios.editar`), perfil con
+  de otro usuario con `usuarios.editar`; ambos revocan todos los refresh tokens del usuario, igual
+  que `PUT /api/usuarios/{id}/password`, y el propio devuelve tokens nuevos), perfil con
   roles y permisos, actualización de área/cargo (requiere `usuarios.editar`), foto de
   perfil propia (`PUT`/`DELETE /api/auth/foto-perfil`; PNG/JPG/WEBP/GIF ≤ 5 MB, firma de
   bytes validada, se guarda en `IUserAvatarStorage` — carpeta propia, no la de medios de

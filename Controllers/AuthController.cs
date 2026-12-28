@@ -67,11 +67,13 @@ public class AuthController : ControllerBase
 
     /// <summary>
     /// Actualizar la contraseña del usuario autenticado comprobando su contraseña actual.
+    /// Cierra sus demás sesiones y devuelve tokens nuevos que reemplazan a los de la sesión actual.
     /// </summary>
     [HttpPut("actualizar-password")]
     [Authorize]
-    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiResponse<AuthResponse>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status404NotFound)]
     public async Task<IActionResult> ActualizarPassword([FromBody] UpdatePasswordRequest request)
     {
         var userIdString = User.FindFirst(ClaimTypes.NameIdentifier)?.Value
@@ -82,10 +84,8 @@ public class AuthController : ControllerBase
 
         try
         {
-            var changed = await _authService.UpdatePasswordAsync(userId, request);
-            return changed
-                ? Ok(ApiResponse<object>.Success(null, "La contraseña se cambio correctamente"))
-                : NotFound(ApiResponse<object>.Failure("No se pudo actualizar la contraseña."));
+            var result = await _authService.UpdatePasswordAsync(userId, request);
+            return Ok(ApiResponse<AuthResponse>.Success(result, "La contraseña se cambio correctamente"));
         }
         catch (UnauthorizedException ex)
         {

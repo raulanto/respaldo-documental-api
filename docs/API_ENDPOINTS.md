@@ -38,8 +38,8 @@ devuelven `403 Forbidden` si el usuario autenticado no lo tiene.
 | `POST /api/auth/login` | Público | Iniciar sesión con `usernameOrEmail` y `password`. |
 | `POST /api/auth/refresh` | Público | Renovar la sesión con `refreshToken`; reemplaza ambos tokens con los de la respuesta. |
 | `POST /api/auth/logout` | Público | Revocar el `refreshToken` enviado. |
-| `PUT /api/auth/cambiar-password` | JWT + `usuarios.editar` | Cambiar la contraseña de otro usuario mediante `userId` y `newPassword`. |
-| `PUT /api/auth/actualizar-password` | JWT | Cambiar la contraseña propia con `currentPassword` y `newPassword`. |
+| `PUT /api/auth/cambiar-password` | JWT + `usuarios.editar` | Cambiar la contraseña de otro usuario mediante `userId` y `newPassword`. Cierra todas las sesiones de ese usuario. |
+| `PUT /api/auth/actualizar-password` | JWT | Cambiar la contraseña propia con `currentPassword` y `newPassword`. Cierra las demás sesiones y devuelve `token`, `refreshToken` y `profile` nuevos, que reemplazan a los actuales. |
 | `PUT /api/auth/nombre-usuario` | JWT | Cambiar el nombre de usuario propio: `{ "nombreUsuario": "jperez" }` (3 a 50 caracteres, sin espacios ni `@`). Devuelve el perfil. `409` si ya está en uso. El token actual conserva el nombre anterior hasta el siguiente refresh. |
 | `PUT /api/auth/foto-perfil` | JWT | Subir (o reemplazar) la foto de perfil propia: `multipart/form-data`, campo `file` (PNG/JPG/WEBP/GIF, hasta 5 MB). Devuelve el perfil con `fotoPerfilUrl` actualizado; borra la foto anterior. |
 | `DELETE /api/auth/foto-perfil` | JWT | Quitar la foto de perfil propia. Devuelve el perfil con `fotoPerfilUrl: null`. |
@@ -95,6 +95,9 @@ usuarios sin permisos; un administrador debe asignarles roles.
 permiso `usuarios.editar`: sin token responde `401` y sin el permiso, `403`.
 Para un usuario que cambia su propia contraseña, usa
 `PUT /api/auth/actualizar-password`.
+
+Los tres cambios de contraseña revocan los refresh tokens del usuario. Un token de
+acceso ya emitido sigue siendo válido hasta que vence (`JwtSettings:ExpirationMinutes`).
 
 ```http
 ### Cambiar la contraseña de otro usuario
@@ -165,7 +168,7 @@ heredados de roles:
 | `POST /api/usuarios` | `usuarios.editar` | Crear usuario con contraseña y asignación opcional. |
 | `PUT /api/usuarios/{id}` | `usuarios.editar` | Editar usuario, estado y área/cargo. |
 | `DELETE /api/usuarios/{id}` | `usuarios.editar` | Desactivar usuario; no elimina el registro. |
-| `PUT /api/usuarios/{id}/password` | `usuarios.editar` | Restablecer contraseña administrativa. |
+| `PUT /api/usuarios/{id}/password` | `usuarios.editar` | Restablecer contraseña administrativa. Cierra todas las sesiones de ese usuario. |
 | `GET /api/usuarios/{id}/roles` | `usuarios.roles.editar` | Consultar roles asignados al usuario. |
 | `POST /api/usuarios/{id}/roles/{roleId}` | `usuarios.roles.editar` | Asignar un rol activo. |
 | `DELETE /api/usuarios/{id}/roles/{roleId}` | `usuarios.roles.editar` | Quitar la asignación de rol. |

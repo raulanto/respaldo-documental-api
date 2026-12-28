@@ -9,6 +9,7 @@ namespace ApiRespaldoDocumental.Infrastructure.Administration;
 public sealed class AdministrationService(
     IAdministrationRepository repository,
     IUsuarioRepository users,
+    IRefreshTokenRepository refreshTokens,
     AccountEmailService accountEmails) : IAdministrationService
 {
     public Task<IReadOnlyList<AreaDto>> GetAreasAsync(CancellationToken cancellationToken) =>
@@ -206,6 +207,7 @@ public sealed class AdministrationService(
         user.PasswordHash = BCrypt.Net.BCrypt.HashPassword(request.Password);
         if (!await users.UpdateAsync(user, cancellationToken))
             return false;
+        await refreshTokens.RevokeAllByUserAsync(user.Id);
         await accountEmails.QueuePasswordChangedAsync(user, request.Password, cancellationToken);
         return true;
     }

@@ -142,11 +142,12 @@ public class AuthService : IAuthService
         usuario.PasswordHash = BCrypt.Net.BCrypt.HashPassword(request.NewPassword);
         if (!await _usuarioRepository.UpdateAsync(usuario, cancellationToken))
             return false;
+        await _refreshTokenRepository.RevokeAllByUserAsync(usuario.Id);
         await _accountEmails.QueuePasswordChangedAsync(usuario, request.NewPassword, cancellationToken);
         return true;
     }
 
-    public async Task<bool> UpdatePasswordAsync(int userId, UpdatePasswordRequest request)
+    public async Task<AuthResponse> UpdatePasswordAsync(int userId, UpdatePasswordRequest request)
     {
         var usuario = await _usuarioRepository.GetByIdAsync(userId);
         if (usuario == null)
@@ -156,7 +157,19 @@ public class AuthService : IAuthService
             throw new UnauthorizedException("La contraseña actual no coincide.");
 
         usuario.PasswordHash = BCrypt.Net.BCrypt.HashPassword(request.NewPassword);
-        return await _usuarioRepository.UpdateAsync(usuario);
+        if (!await _usuarioRepository.UpdateAsync(usuario))
+            throw new NotFoundException("Usuario no encontrado.");
+
+        // Cierra todas las sesiones y emite tokens nuevos para que solo continúe la que hizo el cambio
+        await _refreshTokenRepository.RevokeAllByUserAsync(userId);
+
+        var permisos = await _usuarioRepository.GetUserPermissionsAsync(userId);
+        var roles = await _usuarioRepository.GetUserRolesAsync(userId);
+        var accessToken = JwtExtensions.GenerateToken(usuario, roles, _configuration);
+        var refreshToken = await CreateAndStoreRefreshTokenAsync(userId);
+        var profile = ToProfile(usuario, roles, permisos);
+
+        return new AuthResponse(accessToken, refreshToken, profile);
     }
 
     public async Task<UsuarioProfile> UpdateUsernameAsync(
