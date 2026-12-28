@@ -1,0 +1,526 @@
+@ApiRespaldoDocumental_HostAddress = http://localhost:5227
+
+@accessToken = paste-access-token
+@areaId = 2
+@cargoId = 8
+@userId = 12
+@roleId = 3
+@permissionId = 5
+@reviewGroupId = 4
+@versionId = 81
+
+GET {{ApiRespaldoDocumental_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###
+
+### Descargar reporte contable en PDF por etapa (1, 2, 3 o todas)
+GET {{ApiRespaldoDocumental_HostAddress}}/api/ReporteContabilidad/reportes-contabilidad/pdf?mes=3&etapa=todas
+Accept: application/pdf
+
+###
+
+### Consultar documentos visibles por categoría, área o cargo
+GET {{ApiRespaldoDocumental_HostAddress}}/api/blogs/disponibles?categoria=PROCEDIMIENTOS&page=1&pageSize=20
+Authorization: Bearer {{accessToken}}
+Accept: application/json
+
+### Consultar documentos pendientes de validación (requiere documentos.aprobar)
+GET {{ApiRespaldoDocumental_HostAddress}}/api/blogs/pendientes-validacion?page=1&pageSize=20
+Authorization: Bearer {{accessToken}}
+Accept: application/json
+
+### Consultar versiones pendientes con IDs exactos y estado por revisor
+GET {{ApiRespaldoDocumental_HostAddress}}/api/blogs/pendientes-validacion/versiones?page=1&pageSize=20
+Authorization: Bearer {{accessToken}}
+Accept: application/json
+
+### Listar grupos revisores
+GET {{ApiRespaldoDocumental_HostAddress}}/api/documentos/grupos-revision
+Authorization: Bearer {{accessToken}}
+
+### Crear grupo revisor (documentos.grupos.editar)
+POST {{ApiRespaldoDocumental_HostAddress}}/api/documentos/grupos-revision
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+
+{
+  "nombre": "Comité documental"
+}
+
+### Consultar grupo y sus miembros (documentos.grupos.editar)
+GET {{ApiRespaldoDocumental_HostAddress}}/api/documentos/grupos-revision/{{reviewGroupId}}
+Authorization: Bearer {{accessToken}}
+
+### Agregar usuario activo al grupo (documentos.grupos.editar)
+POST {{ApiRespaldoDocumental_HostAddress}}/api/documentos/grupos-revision/{{reviewGroupId}}/usuarios/{{userId}}
+Authorization: Bearer {{accessToken}}
+
+### Reactivar o renombrar grupo (documentos.grupos.editar)
+PUT {{ApiRespaldoDocumental_HostAddress}}/api/documentos/grupos-revision/{{reviewGroupId}}
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+
+{
+  "nombre": "Comité documental",
+  "activo": true
+}
+
+### Quitar usuario del grupo; no cambia revisores de versiones ya creadas
+DELETE {{ApiRespaldoDocumental_HostAddress}}/api/documentos/grupos-revision/{{reviewGroupId}}/usuarios/{{userId}}
+Authorization: Bearer {{accessToken}}
+
+### Crear un procedimiento dirigido a varias áreas y cargos
+POST {{ApiRespaldoDocumental_HostAddress}}/api/blogs
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+
+{
+  "titulo": "Procedimiento de respaldo documental",
+  "descripcion": "Instrucciones para el resguardo de expedientes.",
+  "contenidoMd": "# Objetivo\nDescribir el procedimiento.",
+  "portadaUrl": null,
+  "etiquetas": ["respaldo"],
+  "categoria": "PROCEDIMIENTOS",
+  "codigo": "PRO-001",
+  "tipoProceso": "Operativo",
+  "macroproceso": "Gestión documental",
+  "subproceso": "Respaldo de expedientes",
+  "plantillaId": null,
+  "grupoRevisionId": {{reviewGroupId}},
+  "apartadosAfectados": ["Objetivo", "Responsabilidades"],
+  "areaDestinoIds": [{{areaId}}, 3],
+  "cargoDestinoIds": [{{cargoId}}, 9]
+}
+
+### Conteo de vistas (autor o blogs.ver-todos)
+GET {{ApiRespaldoDocumental_HostAddress}}/api/blogs/1/vistas
+Authorization: Bearer {{accessToken}}
+
+### Subir el PDF de una circular (blogs.crear o blogs.editar)
+POST {{ApiRespaldoDocumental_HostAddress}}/api/blogs/media
+Authorization: Bearer {{accessToken}}
+Content-Type: multipart/form-data; boundary=----Boundary
+
+------Boundary
+Content-Disposition: form-data; name="file"; filename="circular-01.pdf"
+Content-Type: application/pdf
+
+< ./circular-01.pdf
+------Boundary--
+
+### Crear circular con PDF, sin grupo revisor: se publica de inmediato
+POST {{ApiRespaldoDocumental_HostAddress}}/api/blogs
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+
+{
+  "titulo": "Circular 01-2026: horario especial",
+  "descripcion": "Horario especial de atención.",
+  "contenidoMd": "",
+  "portadaUrl": null,
+  "etiquetas": ["horarios"],
+  "categoria": "CIRCULARES",
+  "contenidoPdfMediaId": 57
+}
+
+### Acuse de enterado de una circular publicada (JWT)
+POST {{ApiRespaldoDocumental_HostAddress}}/api/blogs/1/acuse
+Authorization: Bearer {{accessToken}}
+
+### Listar acuses de enterado de una circular (autor o blogs.ver-todos)
+GET {{ApiRespaldoDocumental_HostAddress}}/api/blogs/1/acuses
+Authorization: Bearer {{accessToken}}
+
+### Reemplazar áreas/cargos destino de un documento (autor o blogs.editar)
+PATCH {{ApiRespaldoDocumental_HostAddress}}/api/blogs/1/destino
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+
+{
+  "areaDestinoIds": [{{areaId}}, 3],
+  "cargoDestinoIds": [{{cargoId}}],
+  "visibilidad": "PUBLICO"
+}
+
+### Quitar toda restricción de audiencia de un documento (autor o blogs.editar)
+PATCH {{ApiRespaldoDocumental_HostAddress}}/api/blogs/1/destino
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+
+{
+  "areaDestinoIds": [],
+  "cargoDestinoIds": []
+}
+
+### Listar plantillas de documento (JWT)
+GET {{ApiRespaldoDocumental_HostAddress}}/api/blogs/plantillas
+Authorization: Bearer {{accessToken}}
+
+### Crear plantilla de documento (blogs.editar)
+POST {{ApiRespaldoDocumental_HostAddress}}/api/blogs/plantillas
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+
+{
+  "nombre": "Plantilla estándar",
+  "mostrarIndice": true,
+  "tocPosition": "lateral",
+  "fuentes": {
+    "titulo": "\"Stack Sans Headline\", sans-serif",
+    "subtitulo": "\"Stack Sans Headline\", sans-serif",
+    "contenido": "Roboto, sans-serif"
+  },
+  "paragraphFontSize": 1,
+  "headings": { "h1": 2.25, "h2": 1.875, "h3": 1.5, "h4": 1.25, "h5": 1.125, "h6": 1 },
+  "coloresClaro": {
+    "texto": "#1b1b1f", "enlaces": "#4f46e5", "acento": "#4f46e5", "primario": "#4f46e5",
+    "tablaEncabezadoFondo": "#eef0f6", "tablaEncabezadoTexto": "#1b1b1f", "tablaBorde": "#d5d7de",
+    "tablaFilaAlterna": "#f6f7fb", "citaFondo": "#f4f4f8"
+  },
+  "coloresOscuro": {
+    "texto": "#e4e2e6", "enlaces": "#b4c5ff", "acento": "#b4c5ff", "primario": "#b4c5ff",
+    "tablaEncabezadoFondo": "#2a2b33", "tablaEncabezadoTexto": "#ffffff", "tablaBorde": "#44464f",
+    "tablaFilaAlterna": "#23242b", "citaFondo": "#24252c"
+  },
+  "coloresEncabezadosClaro": { "h1": "#1b1b1f", "h2": "#1b1b1f", "h3": "#1b1b1f", "h4": "#1b1b1f", "h5": "#1b1b1f", "h6": "#1b1b1f" },
+  "coloresEncabezadosOscuro": { "h1": "#ffffff", "h2": "#ffffff", "h3": "#ffffff", "h4": "#ffffff", "h5": "#ffffff", "h6": "#ffffff" },
+  "espaciado": { "interlineado": 1.7, "espacioParrafo": 1, "espacioBloques": 1, "espacioListas": 0.25, "sangriaListas": 1.5, "anchoContenido": 48 },
+  "encabezado": { "titulo": true, "descripcion": true, "codigo": true, "tipoProceso": true, "macroproceso": true, "subproceso": true, "estado": true },
+  "headerStyle": "tarjeta",
+  "estadoStyle": "tarjeta",
+  "densidad": "normal",
+  "tabla": {
+    "estilo": "cuadricula", "densidad": "normal", "tamanoFuente": 0.95, "grosorBorde": 1, "radioBorde": 0,
+    "anchoCompleto": true, "resaltarFila": true, "encabezadoNegrita": true,
+    "encabezadoTransformacion": "ninguna", "encabezadoAlineacion": "izquierda"
+  },
+  "estiloTitulos": {
+    "pesoFuente": 700, "alturaLinea": 1.25, "espaciadoLetras": 0, "transformacion": "ninguna",
+    "margenSuperior": 1.6, "margenInferior": 0.55, "decoracion": "ninguna", "numeracion": false
+  },
+  "citas": { "estilo": "barra", "cursiva": false },
+  "alineacionContenido": "izquierda"
+}
+
+### Editar/renombrar plantilla (blogs.editar)
+PUT {{ApiRespaldoDocumental_HostAddress}}/api/blogs/plantillas/tpl_id_de_ejemplo
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+
+{
+  "nombre": "Plantilla estándar (v2)",
+  "mostrarIndice": true,
+  "tocPosition": "lateral",
+  "fuentes": {
+    "titulo": "\"Stack Sans Headline\", sans-serif",
+    "subtitulo": "\"Stack Sans Headline\", sans-serif",
+    "contenido": "Roboto, sans-serif"
+  },
+  "paragraphFontSize": 1,
+  "headings": { "h1": 2.25, "h2": 1.875, "h3": 1.5, "h4": 1.25, "h5": 1.125, "h6": 1 },
+  "coloresClaro": {
+    "texto": "#1b1b1f", "enlaces": "#4f46e5", "acento": "#4f46e5", "primario": "#4f46e5",
+    "tablaEncabezadoFondo": "#eef0f6", "tablaEncabezadoTexto": "#1b1b1f", "tablaBorde": "#d5d7de",
+    "tablaFilaAlterna": "#f6f7fb", "citaFondo": "#f4f4f8"
+  },
+  "coloresOscuro": {
+    "texto": "#e4e2e6", "enlaces": "#b4c5ff", "acento": "#b4c5ff", "primario": "#b4c5ff",
+    "tablaEncabezadoFondo": "#2a2b33", "tablaEncabezadoTexto": "#ffffff", "tablaBorde": "#44464f",
+    "tablaFilaAlterna": "#23242b", "citaFondo": "#24252c"
+  },
+  "coloresEncabezadosClaro": { "h1": "#1b1b1f", "h2": "#1b1b1f", "h3": "#1b1b1f", "h4": "#1b1b1f", "h5": "#1b1b1f", "h6": "#1b1b1f" },
+  "coloresEncabezadosOscuro": { "h1": "#ffffff", "h2": "#ffffff", "h3": "#ffffff", "h4": "#ffffff", "h5": "#ffffff", "h6": "#ffffff" },
+  "espaciado": { "interlineado": 1.7, "espacioParrafo": 1, "espacioBloques": 1, "espacioListas": 0.25, "sangriaListas": 1.5, "anchoContenido": 48 },
+  "encabezado": { "titulo": true, "descripcion": true, "codigo": true, "tipoProceso": true, "macroproceso": true, "subproceso": true, "estado": true },
+  "headerStyle": "tarjeta",
+  "estadoStyle": "tarjeta",
+  "densidad": "normal",
+  "tabla": {
+    "estilo": "cuadricula", "densidad": "normal", "tamanoFuente": 0.95, "grosorBorde": 1, "radioBorde": 0,
+    "anchoCompleto": true, "resaltarFila": true, "encabezadoNegrita": true,
+    "encabezadoTransformacion": "ninguna", "encabezadoAlineacion": "izquierda"
+  },
+  "estiloTitulos": {
+    "pesoFuente": 700, "alturaLinea": 1.25, "espaciadoLetras": 0, "transformacion": "ninguna",
+    "margenSuperior": 1.6, "margenInferior": 0.55, "decoracion": "ninguna", "numeracion": false
+  },
+  "citas": { "estilo": "barra", "cursiva": false },
+  "alineacionContenido": "izquierda"
+}
+
+### Eliminar plantilla (blogs.editar)
+DELETE {{ApiRespaldoDocumental_HostAddress}}/api/blogs/plantillas/tpl_id_de_ejemplo
+Authorization: Bearer {{accessToken}}
+
+### Ver versiones y validaciones por usuario (autor, revisor o permiso de consulta)
+GET {{ApiRespaldoDocumental_HostAddress}}/api/blogs/1/versiones
+Authorization: Bearer {{accessToken}}
+
+### Validar versión como integrante asignado al crearla
+POST {{ApiRespaldoDocumental_HostAddress}}/api/blogs/1/versiones/{{versionId}}/validaciones
+Authorization: Bearer {{accessToken}}
+
+### Publicar versión aprobada por todos (autor o blogs.publicar)
+POST {{ApiRespaldoDocumental_HostAddress}}/api/blogs/1/versiones/{{versionId}}/publicar
+Authorization: Bearer {{accessToken}}
+
+### Reactivar una versión reemplazada (REEMPLAZADO -> PUBLICADO; autor o blogs.publicar)
+POST {{ApiRespaldoDocumental_HostAddress}}/api/blogs/1/versiones/{{versionId}}/reactivar
+Authorization: Bearer {{accessToken}}
+
+### Asignar área y cargo a un usuario (requiere usuarios.editar)
+PATCH {{ApiRespaldoDocumental_HostAddress}}/api/auth/usuarios/1/area-cargo
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+
+{
+  "areaId": {{areaId}},
+  "cargoId": {{cargoId}}
+}
+
+### Listar áreas activas
+GET {{ApiRespaldoDocumental_HostAddress}}/api/areas
+Authorization: Bearer {{accessToken}}
+
+### Consultar área
+GET {{ApiRespaldoDocumental_HostAddress}}/api/areas/{{areaId}}
+Authorization: Bearer {{accessToken}}
+
+### Crear área (areas.editar)
+POST {{ApiRespaldoDocumental_HostAddress}}/api/areas
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+
+{
+  "nombre": "Operaciones",
+  "descripcion": "Área de operaciones"
+}
+
+### Editar/reactivar área (areas.editar)
+PUT {{ApiRespaldoDocumental_HostAddress}}/api/areas/{{areaId}}
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+
+{
+  "nombre": "Operaciones",
+  "descripcion": "Área de operaciones",
+  "activo": true
+}
+
+### Desactivar área (areas.editar)
+DELETE {{ApiRespaldoDocumental_HostAddress}}/api/areas/{{areaId}}
+Authorization: Bearer {{accessToken}}
+
+### Listar cargos del área
+GET {{ApiRespaldoDocumental_HostAddress}}/api/areas/{{areaId}}/cargos
+Authorization: Bearer {{accessToken}}
+
+### Consultar cargo
+GET {{ApiRespaldoDocumental_HostAddress}}/api/areas/{{areaId}}/cargos/{{cargoId}}
+Authorization: Bearer {{accessToken}}
+
+### Crear cargo (areas.editar)
+POST {{ApiRespaldoDocumental_HostAddress}}/api/areas/{{areaId}}/cargos
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+
+{
+  "nombre": "Analista",
+  "descripcion": null
+}
+
+### Editar/reactivar cargo (areas.editar)
+PUT {{ApiRespaldoDocumental_HostAddress}}/api/areas/{{areaId}}/cargos/{{cargoId}}
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+
+{
+  "nombre": "Analista",
+  "descripcion": null,
+  "activo": true
+}
+
+### Desactivar cargo (areas.editar)
+DELETE {{ApiRespaldoDocumental_HostAddress}}/api/areas/{{areaId}}/cargos/{{cargoId}}
+Authorization: Bearer {{accessToken}}
+
+### Listar usuarios (usuarios.editar)
+GET {{ApiRespaldoDocumental_HostAddress}}/api/usuarios
+Authorization: Bearer {{accessToken}}
+
+### Consultar usuario (usuarios.editar)
+GET {{ApiRespaldoDocumental_HostAddress}}/api/usuarios/{{userId}}
+Authorization: Bearer {{accessToken}}
+
+### Crear usuario (usuarios.editar)
+POST {{ApiRespaldoDocumental_HostAddress}}/api/usuarios
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+
+{
+  "nombreUsuario": "ana",
+  "correo": "ana@ejemplo.com",
+  "password": "Cambiar-esta-clave",
+  "areaId": {{areaId}},
+  "cargoId": {{cargoId}}
+}
+
+### Editar usuario (usuarios.editar)
+PUT {{ApiRespaldoDocumental_HostAddress}}/api/usuarios/{{userId}}
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+
+{
+  "nombreUsuario": "ana",
+  "correo": "ana@ejemplo.com",
+  "activo": true,
+  "areaId": {{areaId}},
+  "cargoId": {{cargoId}}
+}
+
+### Desactivar usuario (usuarios.editar)
+DELETE {{ApiRespaldoDocumental_HostAddress}}/api/usuarios/{{userId}}
+Authorization: Bearer {{accessToken}}
+
+### Restablecer contraseña (usuarios.editar)
+PUT {{ApiRespaldoDocumental_HostAddress}}/api/usuarios/{{userId}}/password
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+
+{
+  "password": "Nueva-clave-segura"
+}
+
+### Consultar roles del usuario (usuarios.roles.editar)
+GET {{ApiRespaldoDocumental_HostAddress}}/api/usuarios/{{userId}}/roles
+Authorization: Bearer {{accessToken}}
+
+### Asignar rol al usuario (usuarios.roles.editar)
+POST {{ApiRespaldoDocumental_HostAddress}}/api/usuarios/{{userId}}/roles/{{roleId}}
+Authorization: Bearer {{accessToken}}
+
+### Quitar rol del usuario (usuarios.roles.editar)
+DELETE {{ApiRespaldoDocumental_HostAddress}}/api/usuarios/{{userId}}/roles/{{roleId}}
+Authorization: Bearer {{accessToken}}
+
+### Listar roles (roles.editar o usuarios.roles.editar)
+GET {{ApiRespaldoDocumental_HostAddress}}/api/roles
+Authorization: Bearer {{accessToken}}
+
+### Consultar rol (roles.editar o usuarios.roles.editar)
+GET {{ApiRespaldoDocumental_HostAddress}}/api/roles/{{roleId}}
+Authorization: Bearer {{accessToken}}
+
+### Crear rol (roles.editar)
+POST {{ApiRespaldoDocumental_HostAddress}}/api/roles
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+
+{
+  "nombre": "Revisores",
+  "descripcion": "Validan documentos"
+}
+
+### Editar/reactivar rol (roles.editar)
+PUT {{ApiRespaldoDocumental_HostAddress}}/api/roles/{{roleId}}
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+
+{
+  "nombre": "Revisores",
+  "descripcion": "Validan documentos",
+  "activo": true
+}
+
+### Desactivar rol (roles.editar)
+DELETE {{ApiRespaldoDocumental_HostAddress}}/api/roles/{{roleId}}
+Authorization: Bearer {{accessToken}}
+
+### Listar permisos (roles.editar)
+GET {{ApiRespaldoDocumental_HostAddress}}/api/permisos
+Authorization: Bearer {{accessToken}}
+
+### Listar permisos del rol (roles.editar)
+GET {{ApiRespaldoDocumental_HostAddress}}/api/roles/{{roleId}}/permisos
+Authorization: Bearer {{accessToken}}
+
+### Asignar permiso al rol (roles.editar)
+POST {{ApiRespaldoDocumental_HostAddress}}/api/roles/{{roleId}}/permisos/{{permissionId}}
+Authorization: Bearer {{accessToken}}
+
+### Quitar permiso al rol (roles.editar)
+DELETE {{ApiRespaldoDocumental_HostAddress}}/api/roles/{{roleId}}/permisos/{{permissionId}}
+Authorization: Bearer {{accessToken}}
+  
+
+### Leer un contenido con el token de una invitación (público, sin sesión)
+GET {{ApiRespaldoDocumental_HostAddress}}/api/blogs/invitacion/<token-de-invitacion>
+
+### Cambiar solo la plantilla de un contenido (sin versión ni revisión)
+PATCH {{ApiRespaldoDocumental_HostAddress}}/api/blogs/1/plantilla
+Authorization: Bearer <token>
+Content-Type: application/json
+
+{
+  "plantillaId": "<id-de-plantilla>"
+}
+
+### Crear proyecto con documentos iniciales (proyectos.crear)
+POST {{ApiRespaldoDocumental_HostAddress}}/api/proyectos
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+
+{
+  "nombre": "Auditoría 2026",
+  "descripcion": "Documentos de respaldo para la auditoría anual.",
+  "blogIds": [12, 45]
+}
+
+### Listar proyectos propios (o todos con proyectos.ver-todos)
+GET {{ApiRespaldoDocumental_HostAddress}}/api/proyectos?page=1&pageSize=20
+Authorization: Bearer {{accessToken}}
+
+### Consultar proyecto con sus documentos (autor o proyectos.ver-todos)
+GET {{ApiRespaldoDocumental_HostAddress}}/api/proyectos/7
+Authorization: Bearer {{accessToken}}
+
+### Adjuntar un documento existente al proyecto (autor o proyectos.editar)
+POST {{ApiRespaldoDocumental_HostAddress}}/api/proyectos/7/documentos
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+
+{
+  "blogId": 103
+}
+
+### Quitar un documento del proyecto (autor o proyectos.editar)
+DELETE {{ApiRespaldoDocumental_HostAddress}}/api/proyectos/7/documentos/103
+Authorization: Bearer {{accessToken}}
+
+### Crear enlace público del proyecto (autor o proyectos.compartir)
+POST {{ApiRespaldoDocumental_HostAddress}}/api/proyectos/7/enlaces
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+
+{
+  "codigo": "auditoria26",
+  "maxUsos": 50
+}
+
+### Leer un proyecto con el token de su enlace (público, sin sesión)
+GET {{ApiRespaldoDocumental_HostAddress}}/api/proyectos/compartido/<token>?codigo=auditoria26
+
+### Invitar por correo al proyecto (autor o proyectos.compartir)
+POST {{ApiRespaldoDocumental_HostAddress}}/api/proyectos/7/invitaciones
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+
+{
+  "email": "auditor@externo.com",
+  "codigo": "x7Qp2mNa",
+  "maxUsos": 3
+}
+
+### Leer un proyecto con el token de una invitación (público, sin sesión)
+GET {{ApiRespaldoDocumental_HostAddress}}/api/proyectos/invitacion/<token>?codigo=x7Qp2mNa
