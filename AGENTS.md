@@ -99,7 +99,7 @@ no en `Program.cs`:
 
 | Archivo (`Extensions/`) | Método | Registra |
 |---|---|---|
-| `ApiServiceCollectionExtensions` | `AddApiPresentation()` | controladores, Swagger, SignalR, caché, compresión, FluentValidation, CORS, rate limiting, health checks |
+| `ApiServiceCollectionExtensions` | `AddApiPresentation(config, environment)` | controladores, Swagger, SignalR, caché, compresión, FluentValidation, CORS, rate limiting, health checks |
 | `PersistenceServiceCollectionExtensions` | `AddPersistence(config)` | `BlogDbContext`/`IBlogDbContext` (EF Core para todos los módulos) |
 | `IdentityServiceCollectionExtensions` | `AddIdentityModule(config)` | JWT, `IAuthService`, repositorios de usuarios y refresh tokens, `IAuditHelper`, fotos de perfil |
 | `AdministrationServiceCollectionExtensions` | `AddAdministrationModule()` | `IAdministrationService`, `IAdministrationRepository` |
@@ -107,15 +107,15 @@ no en `Program.cs`:
 | `NotificationsServiceCollectionExtensions` | `AddNotificationsModule(config)` | `EmailSettings`, `IEmailSender`, `NotificationEmailBuilder`, `AccountEmailService`, `EmailOutboxWorker` |
 | `WebApplicationExtensions` | `UseApiPipeline()` | el pipeline HTTP (orden abajo) |
 | `LoggingExtensions` | `CreateBootstrapLogger()`, `UseApiRequestLogging()` | Serilog |
-| `ApiPolicies` | constantes | nombres de las políticas de CORS (`CorsAllowAll`) y rate limiting (`BlogSharedRead`); úsalas en lugar de literales |
+| `ApiPolicies` | constantes | nombres de las políticas de CORS (`CorsFrontend`) y rate limiting (`BlogSharedRead`, `AuthPublic`); úsalas en lugar de literales |
 
 Orden del pipeline en `UseApiPipeline` (respétalo al añadir middleware):
 
 1. `ErrorHandlingMiddleware` (siempre primero)
-2. `UseResponseCompression` → `UseRouting` → `UseRateLimiter`
-3. `UseHttpsRedirection` → `UseCors("AllowAll")`
+2. `UseResponseCompression` → `UseRouting`
+3. `UseHttpsRedirection` → `UseCors(ApiPolicies.CorsFrontend)` → `UseRateLimiter` (después de CORS para que el navegador pueda leer el `429`)
 4. `UseStaticFiles` sobre `FileStorage:RutaBase`, servido en `/uploads`
-5. `UseSerilogRequestLogging` (las rutas `/api/blogs/compartido` y `/api/invitaciones`
+5. `UseSerilogRequestLogging` (las rutas `compartido` e `invitacion` de `/api/blogs` y `/api/proyectos`, y `/api/invitaciones`,
    se registran en `Verbose` para no exponer tokens en los logs)
 6. `UseAuthentication` → `UseAuthorization` → `MapControllers` → `MapHealthChecks("/health")`
 
@@ -131,7 +131,7 @@ Registros relevantes:
 | `BlogMaintenanceService`, `EmailOutboxWorker` | Hosted services (mantenimiento cada hora; bandeja de correo cada `IntervaloEnvioSegundos`) | — |
 
 También configura: `AuditHelper` → tabla `autentificacion.AuditoriaRegistros` mediante EF Core,
-la política de rate limiting `BlogSharedRead` (20 req/min por IP), el registro automático
+la política de rate limiting `BlogSharedRead` (20 req/min por IP) y `AuthPublic` (30 req/min por IP, login y registro), el registro automático
 de validadores FluentValidation y la licencia Community de QuestPDF.
 
 ### 4.2 `Controllers/` — capa HTTP
@@ -212,7 +212,8 @@ distintas. Ver [CIRCULARES_FLUJO.md](./CIRCULARES_FLUJO.md).
 
 ### 4.5 `Core/` — autenticación y auditoría
 
-- `AuthService`: login por usuario o correo, registro (sin roles por defecto), rotación de
+- `AuthService`: login por usuario o correo, registro (cuenta inactiva y sin roles hasta que un
+  administrador la active), límite de intentos fallidos (`LoginAttemptLimiter`: 5 por cuenta e IP cada 15 min, en memoria), rotación de
   refresh tokens (el anterior se revoca al refrescar), cambio de contraseña (la propia, o la
   de otro usuario con `usuarios.editar`; ambos revocan todos los refresh tokens del usuario, igual
   que `PUT /api/usuarios/{id}/password`, y el propio devuelve tokens nuevos), perfil con
@@ -551,6 +552,7 @@ Claves de `appsettings.json` (sobrescribibles por variables de entorno con `__`)
 | `ConnectionStrings:DefaultConnection` | Npgsql (`Host`, `Port`, `Database`, `Username`, `Password`) |
 | `JwtSettings:SecretKey`, `Issuer`, `Audience`, `ExpirationMinutes` | Emisión/validación del JWT |
 | `JwtSettings:RefreshTokenExpirationDays` | Vigencia del refresh token (por defecto 7) |
+| `Cors:OrigenesPermitidos` | Orígenes permitidos además del de `EmailSettings:UrlFrontend`, separados por comas; en Development se añade `http://localhost:4200` |
 | `FileStorage:RutaBase` | Carpeta servida en `/uploads` |
 | `FileStorage:AvatarsPath` | Opcional; por defecto `RutaBase\avatars` (fotos de perfil) |
 | `FileStorage:BlogMediaPath` | Opcional; por defecto `RutaBase\blog-media` |
@@ -601,9 +603,6 @@ entorno o *user secrets*.
 
 - `appsettings.json` y `appsettings.Development.json` están versionados con la cadena de
   conexión y la clave JWT reales. Deben moverse a variables de entorno y rotarse.
-- `GET /api/auth/hash/{password}` no requiere autenticación.
-- `JwtExtensions` usa una clave de respaldo fija si falta `JwtSettings:SecretKey`.
-- CORS `AllowAll` (cualquier origen).
 - `AddSignalR()` está registrado pero no hay ningún hub mapeado; `test-signalr.html`
   apunta a `/hubs/notifications`, que no existe.
 - `ApiRespaldoDocumental.http` contiene peticiones heredadas (`/weatherforecast`,

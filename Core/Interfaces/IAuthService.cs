@@ -33,8 +33,9 @@ public record UpdateUsernameRequest(string NombreUsuario);
 
 public interface IAuthService
 {
-    Task<AuthResponse> LoginAsync(LoginRequest request);
-    Task<AuthResponse> RegisterAsync(RegisterRequest request);
+    Task<AuthResponse> LoginAsync(LoginRequest request, string? ip);
+    /// <summary>Crea una cuenta inactiva: no puede iniciar sesión hasta que un administrador la active.</summary>
+    Task RegisterAsync(RegisterRequest request);
     Task<AuthResponse> RefreshTokenAsync(RefreshTokenRequest request);
     Task LogoutAsync(LogoutRequest request);
     /// <summary>

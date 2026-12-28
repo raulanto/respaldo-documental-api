@@ -29,6 +29,8 @@ public static class LoggingExtensions
             options.GetLevel = (context, _, _) =>
                 context.Request.Path.StartsWithSegments("/api/blogs/compartido", StringComparison.OrdinalIgnoreCase) ||
                 context.Request.Path.StartsWithSegments("/api/blogs/invitacion", StringComparison.OrdinalIgnoreCase) ||
+                context.Request.Path.StartsWithSegments("/api/proyectos/compartido", StringComparison.OrdinalIgnoreCase) ||
+                context.Request.Path.StartsWithSegments("/api/proyectos/invitacion", StringComparison.OrdinalIgnoreCase) ||
                 context.Request.Path.StartsWithSegments("/api/invitaciones", StringComparison.OrdinalIgnoreCase)
                     ? LogEventLevel.Verbose
                     : LogEventLevel.Information;

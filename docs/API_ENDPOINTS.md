@@ -34,8 +34,8 @@ devuelven `403 Forbidden` si el usuario autenticado no lo tiene.
 
 | Método y ruta | Acceso | Uso |
 |---|---|---|
-| `POST /api/auth/register` | Público | Registrar usuario. Recibe `nombreUsuario`, `correo` y `password`; devuelve tokens y perfil. |
-| `POST /api/auth/login` | Público | Iniciar sesión con `usernameOrEmail` y `password`. |
+| `POST /api/auth/register` | Público | Solicitar una cuenta con `nombreUsuario`, `correo` y `password`. Queda inactiva y no devuelve tokens. |
+| `POST /api/auth/login` | Público | Iniciar sesión con `usernameOrEmail` y `password`. `403` si la cuenta no está activa; `429` tras 5 intentos fallidos por cuenta e IP en 15 minutos. |
 | `POST /api/auth/refresh` | Público | Renovar la sesión con `refreshToken`; reemplaza ambos tokens con los de la respuesta. |
 | `POST /api/auth/logout` | Público | Revocar el `refreshToken` enviado. |
 | `PUT /api/auth/cambiar-password` | JWT + `usuarios.editar` | Cambiar la contraseña de otro usuario mediante `userId` y `newPassword`. Cierra todas las sesiones de ese usuario. |
@@ -46,7 +46,6 @@ devuelven `403 Forbidden` si el usuario autenticado no lo tiene.
 | `GET /api/auth/perfil` | JWT | Obtener perfil, roles, permisos, área, cargo y `fotoPerfilUrl` del usuario autenticado. |
 | `GET /api/auth/usuarios` | JWT + `usuarios.editar` | Listar identificadores, nombres, `fotoPerfilUrl` y los IDs/nombres de área y cargo. |
 | `PATCH /api/auth/usuarios/{id}/area-cargo` | JWT + `usuarios.editar` | Asignar o limpiar el área y cargo usando IDs. |
-| `GET /api/auth/hash/{password}` | Público; utilidad temporal | Generar un hash BCrypt. No usar en producción: la contraseña viaja en la URL. |
 
 Ejemplos:
 
@@ -89,7 +88,8 @@ Content-Type: application/json
 
 El inicio de sesión devuelve `data.token`, `data.refreshToken` y `data.profile`.
 Usa `data.token` como Bearer token en las llamadas protegidas. El registro crea
-usuarios sin permisos; un administrador debe asignarles roles.
+cuentas inactivas y sin permisos; un administrador debe activarlas y asignarles roles.
+`login` y `register` admiten 30 solicitudes por IP y minuto.
 
 `PUT /api/auth/cambiar-password` recibe el `userId` en el cuerpo y exige el
 permiso `usuarios.editar`: sin token responde `401` y sin el permiso, `403`.

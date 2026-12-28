@@ -46,6 +46,13 @@ public class UnprocessableException : ApiException
         : base(message, StatusCodes.Status422UnprocessableEntity) { }
 }
 
+/// <summary>429 — Demasiados intentos</summary>
+public class TooManyRequestsException : ApiException
+{
+    public TooManyRequestsException(string message)
+        : base(message, StatusCodes.Status429TooManyRequests) { }
+}
+
 /// <summary>401 — No autenticado</summary>
 public class UnauthorizedException : ApiException
 {

@@ -45,7 +45,7 @@ public class ErrorHandlingMiddleware
         context.Response.ContentType = "application/json";
         context.Response.StatusCode = statusCode;
 
-        var result = JsonSerializer.Serialize(ApiResponse<object>.Failure(message));
+        var result = JsonSerializer.Serialize(ApiResponse<object>.Failure(message), JsonSerializerOptions.Web);
         return context.Response.WriteAsync(result);
     }
 }

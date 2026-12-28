@@ -15,7 +15,7 @@ try
     builder.Host.UseSerilog();
 
     builder.Services
-        .AddApiPresentation()
+        .AddApiPresentation(builder.Configuration, builder.Environment)
         .AddPersistence(builder.Configuration)
         .AddIdentityModule(builder.Configuration)
         .AddAdministrationModule()

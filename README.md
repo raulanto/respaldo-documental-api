@@ -54,6 +54,7 @@ en el repositorio.
 |---|---|
 | `ConnectionStrings:DefaultConnection` | Cadena Npgsql (`Host`, `Port`, `Database`, `Username`, `Password`) |
 | `JwtSettings:SecretKey`, `Issuer`, `Audience`, `ExpirationMinutes`, `RefreshTokenExpirationDays` | Configuración y vigencia del JWT |
+| `Cors:OrigenesPermitidos` | Orígenes del frontend permitidos además de `EmailSettings:UrlFrontend`, separados por comas (`CORS_ALLOWED_ORIGINS` en Docker) |
 | `FileStorage:RutaBase` | Carpeta de archivos, publicada bajo `/uploads` |
 | `FileStorage:BlogMediaPath` | Opcional; por defecto `RutaBase\blog-media` |
 | `EmailSettings:*` | SMTP opcional; en Docker se configura con las variables `SMTP_*` y `EMAIL_*` de `.env` |

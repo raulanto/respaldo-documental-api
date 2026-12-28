@@ -17,6 +17,7 @@ public static class IdentityServiceCollectionExtensions
         services.AddScoped<IAuthService, AuthService>();
         services.AddScoped<IUsuarioRepository, UsuarioRepository>();
         services.AddScoped<IRefreshTokenRepository, RefreshTokenRepository>();
+        services.AddSingleton<LoginAttemptLimiter>();
         services.AddSingleton<IUserAvatarStorage, LocalUserAvatarStorage>();
 
         return services;

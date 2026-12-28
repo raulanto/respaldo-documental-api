@@ -15,7 +15,7 @@ public static class JwtExtensions
     public static IServiceCollection AddJwtAuthentication(this IServiceCollection services, IConfiguration configuration)
     {
         var jwtSettings = configuration.GetSection("JwtSettings");
-        var secretKey = jwtSettings["SecretKey"] ?? "SUPER_SECRET_KEY_FALLBACK_WITH_ENOUGH_LENGTH";
+        var secretKey = GetSecretKey(configuration);
 
         services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
             .AddJwtBearer(options =>
@@ -36,10 +36,19 @@ public static class JwtExtensions
         return services;
     }
 
+    /// <summary>Sin clave propia la API no arranca: con una clave conocida, cualquiera podría firmar tokens.</summary>
+    private static string GetSecretKey(IConfiguration configuration)
+    {
+        var secretKey = configuration["JwtSettings:SecretKey"];
+        if (string.IsNullOrWhiteSpace(secretKey) || Encoding.UTF8.GetByteCount(secretKey) < 32)
+            throw new InvalidOperationException("Configura JwtSettings:SecretKey con al menos 32 caracteres.");
+        return secretKey;
+    }
+
     public static string GenerateToken(Usuario usuario, IEnumerable<string> roles, IConfiguration configuration)
     {
         var jwtSettings = configuration.GetSection("JwtSettings");
-        var secretKey = jwtSettings["SecretKey"] ?? "SUPER_SECRET_KEY_FALLBACK_WITH_ENOUGH_LENGTH";
+        var secretKey = GetSecretKey(configuration);
         var issuer = jwtSettings["Issuer"];
         var audience = jwtSettings["Audience"];
         var minutes = double.Parse(jwtSettings["ExpirationMinutes"] ?? "15");

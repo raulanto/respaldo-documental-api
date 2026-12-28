@@ -19,10 +19,11 @@ public static class WebApplicationExtensions
 
         app.UseResponseCompression();
         app.UseRouting();
-        app.UseRateLimiter();
 
         app.UseHttpsRedirection();
-        app.UseCors(ApiPolicies.CorsAllowAll);
+        app.UseCors(ApiPolicies.CorsFrontend);
+        // Después de CORS: sin sus encabezados, el navegador no deja leer el 429.
+        app.UseRateLimiter();
         app.UseUploadsStaticFiles();
         app.UseApiRequestLogging();
 

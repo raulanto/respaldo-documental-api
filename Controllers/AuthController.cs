@@ -1,8 +1,10 @@
 using System.Security.Claims;
 using ApiRespaldoDocumental.Common;
 using ApiRespaldoDocumental.Core.Interfaces;
+using ApiRespaldoDocumental.Extensions;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace ApiRespaldoDocumental.Controllers;
 
@@ -21,24 +23,29 @@ public class AuthController : ControllerBase
     /// Iniciar sesión en el sistema usando nombre de usuario o correo.
     /// </summary>
     [HttpPost("login")]
+    [EnableRateLimiting(ApiPolicies.AuthPublic)]
     [ProducesResponseType(typeof(ApiResponse<AuthResponse>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status429TooManyRequests)]
     public async Task<IActionResult> Login([FromBody] LoginRequest request)
     {
-        var result = await _authService.LoginAsync(request);
+        var result = await _authService.LoginAsync(request, HttpContext.Connection.RemoteIpAddress?.ToString());
         return Ok(ApiResponse<AuthResponse>.Success(result, "Autenticación exitosa"));
     }
 
     /// <summary>
-    /// Registrar un nuevo usuario.
+    /// Solicitar una cuenta. Queda inactiva, sin tokens, hasta que un administrador la active.
     /// </summary>
     [HttpPost("register")]
-    [ProducesResponseType(typeof(ApiResponse<AuthResponse>), StatusCodes.Status200OK)]
+    [EnableRateLimiting(ApiPolicies.AuthPublic)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status409Conflict)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status429TooManyRequests)]
     public async Task<IActionResult> Register([FromBody] RegisterRequest request)
     {
-        var result = await _authService.RegisterAsync(request);
-        return Ok(ApiResponse<AuthResponse>.Success(result, "Usuario registrado exitosamente"));
+        await _authService.RegisterAsync(request);
+        return Ok(ApiResponse<object>.Success(null, "Cuenta creada. Un administrador debe activarla antes de que puedas iniciar sesión."));
     }
 
     /// <summary>
@@ -154,16 +161,6 @@ public class AuthController : ControllerBase
 
         var profile = await _authService.DeleteProfilePhotoAsync(userId, cancellationToken);
         return Ok(ApiResponse<UsuarioProfile>.Success(profile, "Foto de perfil eliminada."));
-    }
-
-    /// <summary>
-    /// Utilidad temporal para generar un hash BCrypt para una contraseña (para crear usuarios en BD o debugear).
-    /// </summary>
-    [HttpGet("hash/{password}")]
-    public IActionResult GenerateHash(string password)
-    {
-        var hash = BCrypt.Net.BCrypt.HashPassword(password);
-        return Ok(ApiResponse<string>.Success(hash, "Copia este hash e insértalo en la Base de Datos"));
     }
 
     /// <summary>

@@ -19,6 +19,7 @@ public class AuthService : IAuthService
     private readonly IAdministrationRepository _administrationRepository;
     private readonly AccountEmailService _accountEmails;
     private readonly IUserAvatarStorage _avatarStorage;
+    private readonly LoginAttemptLimiter _loginAttempts;
 
     private const long MaxAvatarBytes = 5 * 1024 * 1024;
     private static readonly Dictionary<string, string> AllowedAvatarTypes = new(StringComparer.OrdinalIgnoreCase)
@@ -36,7 +37,8 @@ public class AuthService : IAuthService
         IConfiguration configuration,
         IAdministrationRepository administrationRepository,
         AccountEmailService accountEmails,
-        IUserAvatarStorage avatarStorage)
+        IUserAvatarStorage avatarStorage,
+        LoginAttemptLimiter loginAttempts)
     {
         _usuarioRepository = usuarioRepository;
         _refreshTokenRepository = refreshTokenRepository;
@@ -44,17 +46,24 @@ public class AuthService : IAuthService
         _administrationRepository = administrationRepository;
         _accountEmails = accountEmails;
         _avatarStorage = avatarStorage;
+        _loginAttempts = loginAttempts;
     }
 
-    public async Task<AuthResponse> LoginAsync(LoginRequest request)
+    public async Task<AuthResponse> LoginAsync(LoginRequest request, string? ip)
     {
         var usuario = await _usuarioRepository.GetByTokenAsync(request.UsernameOrEmail);
 
-        if (usuario == null || !usuario.Activo)
-            throw new UnauthorizedException("Credenciales incorrectas o usuario inactivo.");
+        // Por Id si existe, para que usuario y correo compartan el mismo contador
+        var account = usuario?.Id.ToString() ?? request.UsernameOrEmail.Trim().ToLowerInvariant();
+        _loginAttempts.Register(account, ip);
 
-        if (!BCrypt.Net.BCrypt.Verify(request.Password, usuario.PasswordHash))
+        if (usuario == null || !BCrypt.Net.BCrypt.Verify(request.Password, usuario.PasswordHash))
             throw new UnauthorizedException("Credenciales incorrectas.");
+
+        _loginAttempts.Reset(account, ip);
+
+        if (!usuario.Activo)
+            throw new ForbiddenException("Tu cuenta no está activa. Pide a un administrador que la active.");
 
         var permisos = await _usuarioRepository.GetUserPermissionsAsync(usuario.Id);
         var roles = await _usuarioRepository.GetUserRolesAsync(usuario.Id);
@@ -65,7 +74,7 @@ public class AuthService : IAuthService
         return new AuthResponse(accessToken, refreshToken, profile);
     }
 
-    public async Task<AuthResponse> RegisterAsync(RegisterRequest request)
+    public async Task RegisterAsync(RegisterRequest request)
     {
         var existingUser = await _usuarioRepository.GetByUsernameAsync(request.NombreUsuario);
         if (existingUser != null)
@@ -80,20 +89,11 @@ public class AuthService : IAuthService
             NombreUsuario = request.NombreUsuario,
             Correo = request.Correo,
             PasswordHash = BCrypt.Net.BCrypt.HashPassword(request.Password),
-            Activo = true,
+            Activo = false,
             FechaCreacion = DateTime.UtcNow
         };
 
-        nuevoUsuario.Id = await _usuarioRepository.CreateAsync(nuevoUsuario);
-
-        // By default, new users have no permissions until an admin assigns a role
-        var permisos = new List<string>();
-        var roles = new List<string>();
-        var accessToken = JwtExtensions.GenerateToken(nuevoUsuario, roles, _configuration);
-        var refreshToken = await CreateAndStoreRefreshTokenAsync(nuevoUsuario.Id);
-        var profile = ToProfile(nuevoUsuario, roles, permisos);
-
-        return new AuthResponse(accessToken, refreshToken, profile);
+        await _usuarioRepository.CreateAsync(nuevoUsuario);
     }
 
     public async Task<AuthResponse> RefreshTokenAsync(RefreshTokenRequest request)
