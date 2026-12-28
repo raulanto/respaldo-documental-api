@@ -38,7 +38,7 @@ devuelven `403 Forbidden` si el usuario autenticado no lo tiene.
 | `POST /api/auth/login` | Público | Iniciar sesión con `usernameOrEmail` y `password`. |
 | `POST /api/auth/refresh` | Público | Renovar la sesión con `refreshToken`; reemplaza ambos tokens con los de la respuesta. |
 | `POST /api/auth/logout` | Público | Revocar el `refreshToken` enviado. |
-| `PUT /api/auth/cambiar-password` | Público en la implementación actual | Cambiar una contraseña mediante `userId` y `newPassword`. Ver nota de seguridad. |
+| `PUT /api/auth/cambiar-password` | JWT + `usuarios.editar` | Cambiar la contraseña de otro usuario mediante `userId` y `newPassword`. |
 | `PUT /api/auth/actualizar-password` | JWT | Cambiar la contraseña propia con `currentPassword` y `newPassword`. |
 | `PUT /api/auth/nombre-usuario` | JWT | Cambiar el nombre de usuario propio: `{ "nombreUsuario": "jperez" }` (3 a 50 caracteres, sin espacios ni `@`). Devuelve el perfil. `409` si ya está en uso. El token actual conserva el nombre anterior hasta el siguiente refresh. |
 | `PUT /api/auth/foto-perfil` | JWT | Subir (o reemplazar) la foto de perfil propia: `multipart/form-data`, campo `file` (PNG/JPG/WEBP/GIF, hasta 5 MB). Devuelve el perfil con `fotoPerfilUrl` actualizado; borra la foto anterior. |
@@ -91,14 +91,15 @@ El inicio de sesión devuelve `data.token`, `data.refreshToken` y `data.profile`
 Usa `data.token` como Bearer token en las llamadas protegidas. El registro crea
 usuarios sin permisos; un administrador debe asignarles roles.
 
-`PUT /api/auth/cambiar-password` actualmente no exige JWT y recibe el
-`userId` en el cuerpo. No debe exponerse a usuarios finales sin añadir
-autorización adecuada. Para un usuario que cambia su propia contraseña, usa
+`PUT /api/auth/cambiar-password` recibe el `userId` en el cuerpo y exige el
+permiso `usuarios.editar`: sin token responde `401` y sin el permiso, `403`.
+Para un usuario que cambia su propia contraseña, usa
 `PUT /api/auth/actualizar-password`.
 
 ```http
-### Cambiar una contraseña por UserId (ruta actual sin autorización)
+### Cambiar la contraseña de otro usuario
 PUT http://localhost:5227/api/auth/cambiar-password
+Authorization: Bearer <token-con-usuarios.editar>
 Content-Type: application/json
 
 {

@@ -37,7 +37,8 @@ public interface IAuthService
     Task<AuthResponse> RegisterAsync(RegisterRequest request);
     Task<AuthResponse> RefreshTokenAsync(RefreshTokenRequest request);
     Task LogoutAsync(LogoutRequest request);
-    Task<bool> ChangePasswordAsync(ChangePasswordRequest request);
+    /// <summary>Cambia la contraseña de cualquier usuario. Requiere <c>usuarios.editar</c> en quien lo solicita.</summary>
+    Task<bool> ChangePasswordAsync(int actorId, ChangePasswordRequest request, CancellationToken cancellationToken);
     Task<bool> UpdatePasswordAsync(int userId, UpdatePasswordRequest request);
     /// <summary>Cambia el nombre de usuario del propio usuario (único, 3 a 50 caracteres). Devuelve el perfil actualizado.</summary>
     Task<UsuarioProfile> UpdateUsernameAsync(int userId, UpdateUsernameRequest request, CancellationToken cancellationToken);

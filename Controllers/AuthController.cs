@@ -42,14 +42,24 @@ public class AuthController : ControllerBase
     }
 
     /// <summary>
-    /// Cambiar la contraseña de un usuario.
+    /// Cambiar la contraseña de un usuario con permiso de administración de usuarios.
     /// </summary>
     [HttpPut("cambiar-password")]
+    [Authorize]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status403Forbidden)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status404NotFound)]
-    public async Task<IActionResult> CambiarPassword([FromBody] ChangePasswordRequest request)
+    public async Task<IActionResult> CambiarPassword(
+        [FromBody] ChangePasswordRequest request, CancellationToken cancellationToken)
     {
-        var changed = await _authService.ChangePasswordAsync(request);
+        var userIdString = User.FindFirst(ClaimTypes.NameIdentifier)?.Value
+                           ?? User.FindFirst(System.IdentityModel.Tokens.Jwt.JwtRegisteredClaimNames.Sub)?.Value;
+        if (!int.TryParse(userIdString, out var actorId))
+            return Unauthorized(ApiResponse<object>.Failure("Token inválido o mal formado."));
+
+        var changed = await _authService.ChangePasswordAsync(actorId, request, cancellationToken);
         return changed
             ? Ok(ApiResponse<object>.Success(null, "Contraseña actualizada exitosamente"))
             : NotFound(ApiResponse<object>.Failure("No se pudo actualizar la contraseña."));

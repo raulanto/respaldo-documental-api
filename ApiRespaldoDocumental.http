@@ -392,6 +392,16 @@ Content-Type: application/json
   "password": "Nueva-clave-segura"
 }
 
+### Cambiar contraseña de un usuario por userId (usuarios.editar)
+PUT {{ApiRespaldoDocumental_HostAddress}}/api/auth/cambiar-password
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+
+{
+  "userId": "{{userId}}",
+  "newPassword": "Nueva-clave-segura"
+}
+
 ### Consultar roles del usuario (usuarios.roles.editar)
 GET {{ApiRespaldoDocumental_HostAddress}}/api/usuarios/{{userId}}/roles
 Authorization: Bearer {{accessToken}}

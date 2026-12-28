@@ -213,7 +213,8 @@ distintas. Ver [CIRCULARES_FLUJO.md](./CIRCULARES_FLUJO.md).
 ### 4.5 `Core/` — autenticación y auditoría
 
 - `AuthService`: login por usuario o correo, registro (sin roles por defecto), rotación de
-  refresh tokens (el anterior se revoca al refrescar), cambio de contraseña, perfil con
+  refresh tokens (el anterior se revoca al refrescar), cambio de contraseña (la propia, o la
+  de otro usuario con `usuarios.editar`), perfil con
   roles y permisos, actualización de área/cargo (requiere `usuarios.editar`), foto de
   perfil propia (`PUT`/`DELETE /api/auth/foto-perfil`; PNG/JPG/WEBP/GIF ≤ 5 MB, firma de
   bytes validada, se guarda en `IUserAvatarStorage` — carpeta propia, no la de medios de
@@ -599,8 +600,7 @@ entorno o *user secrets*.
 
 - `appsettings.json` y `appsettings.Development.json` están versionados con la cadena de
   conexión y la clave JWT reales. Deben moverse a variables de entorno y rotarse.
-- `GET /api/auth/hash/{password}` y `PUT /api/auth/cambiar-password` no requieren
-  autenticación; el segundo permite cambiar la contraseña de cualquier `UserId`.
+- `GET /api/auth/hash/{password}` no requiere autenticación.
 - `JwtExtensions` usa una clave de respaldo fija si falta `JwtSettings:SecretKey`.
 - CORS `AllowAll` (cualquier origen).
 - `AddSignalR()` está registrado pero no hay ningún hub mapeado; `test-signalr.html`

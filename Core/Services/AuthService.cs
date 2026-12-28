@@ -126,19 +126,23 @@ public class AuthService : IAuthService
             await _refreshTokenRepository.RevokeAsync(request.RefreshToken);
     }
 
-    public async Task<bool> ChangePasswordAsync(ChangePasswordRequest request)
+    public async Task<bool> ChangePasswordAsync(
+        int actorId, ChangePasswordRequest request, CancellationToken cancellationToken)
     {
-        if (!int.TryParse(request.UserId, out int parsedUserId))
-            throw new ArgumentException("UserId inválido.");
+        if (!await _administrationRepository.HasPermissionAsync(actorId, "usuarios.editar", cancellationToken))
+            throw new ForbiddenException();
 
-        var usuario = await _usuarioRepository.GetByIdAsync(parsedUserId);
+        if (!int.TryParse(request.UserId, out int parsedUserId))
+            throw new BadRequestException("UserId inválido.");
+
+        var usuario = await _usuarioRepository.GetByIdAsync(parsedUserId, cancellationToken);
         if (usuario == null)
             throw new NotFoundException("Usuario no encontrado.");
 
         usuario.PasswordHash = BCrypt.Net.BCrypt.HashPassword(request.NewPassword);
-        if (!await _usuarioRepository.UpdateAsync(usuario))
+        if (!await _usuarioRepository.UpdateAsync(usuario, cancellationToken))
             return false;
-        await _accountEmails.QueuePasswordChangedAsync(usuario, request.NewPassword, CancellationToken.None);
+        await _accountEmails.QueuePasswordChangedAsync(usuario, request.NewPassword, cancellationToken);
         return true;
     }
 
