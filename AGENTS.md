@@ -422,12 +422,12 @@ haya que soportar rollback y documenta su lugar en esta tabla y en el README.
 **Bootstrap PostgreSQL:** para una base PostgreSQL nueva, ejecuta en orden
 `Database/PostgreSQL/001_autentificacion.sql`, `002_documentos.sql`,
 `003_modulos.sql` y `004_admin_seed.sql`. El último crea el usuario configurado por
-`ADMIN_USERNAME`/`ADMIN_EMAIL`, hashea `ADMIN_PASSWORD` con BCrypt y concede al rol `ADMIN`
-todos los permisos existentes. Compose suministra estos valores mediante `PGOPTIONS`.
-Estos scripts son bootstrap, no migran datos desde SQL Server ni alteran columnas faltantes
-en una base PostgreSQL ya creada (`IF NOT EXISTS` solo omite objetos existentes). Los
-identificadores PascalCase van entre comillas para conservar sus nombres. Las tablas de SQL
-Server permanecen como scripts de referencia; no se ejecutan contra PostgreSQL.
+los valores editables al inicio del SQL, hashea la contraseña con BCrypt y concede al rol
+`ADMIN` todos los permisos existentes. No depende de variables de entorno. Estos scripts
+son bootstrap, no migran datos desde SQL Server ni alteran columnas faltantes en una base
+PostgreSQL ya creada (`IF NOT EXISTS` solo omite objetos existentes). Los identificadores
+PascalCase van entre comillas para conservar sus nombres. Las tablas de SQL Server permanecen
+como scripts de referencia; no se ejecutan contra PostgreSQL.
 
 ---
 

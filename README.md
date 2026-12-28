@@ -76,24 +76,21 @@ del Compose local. Son bootstrap para una base nueva, no migran datos desde SQL 
 `IF NOT EXISTS` no agrega columnas a una base PostgreSQL existente. Los scripts SQL Server
 originales permanecen en `Database/`; no los ejecutes contra PostgreSQL.
 
-`004_admin_seed.sql` crea el rol `ADMIN`, el usuario de `ADMIN_USERNAME` y `ADMIN_EMAIL`,
-hashea `ADMIN_PASSWORD` con BCrypt y concede al rol todos los permisos presentes en
-`autentificacion."Permisos"`. Compose pasa esos valores como opciones de sesión PostgreSQL
-(`PGOPTIONS`). Antes del primer arranque, cambia `ADMIN_PASSWORD` en `.env`; el valor de
-ejemplo se rechaza. Reemplaza también `admin@example.invalid` por el correo del administrador.
-Si `ADMIN_USERNAME` ya existe, se conserva su contraseña y se le asigna el rol `ADMIN`.
+`004_admin_seed.sql` contiene al inicio el nombre, correo y contraseña del usuario inicial.
+Edita esos tres valores directamente en el SQL antes del primer arranque; el script rechaza
+la contraseña de ejemplo. Crea el rol `ADMIN`, guarda la contraseña con BCrypt y concede al
+rol todos los permisos presentes en `autentificacion."Permisos"`. Si el nombre de usuario
+configurado ya existe, conserva su contraseña y le asigna el rol.
 
 #### API y PostgreSQL con Docker Compose
 
 `Dockerfile` construye la imagen multi-stage `respaldo-documental-api:local`. Compose
 construye esa imagen y levanta la API junto con PostgreSQL. Copia el archivo de ejemplo
 si no existe `.env`; si ya existe, agrega las variables nuevas del ejemplo. Cambia
-`POSTGRES_PASSWORD`, `ADMIN_PASSWORD` y `JWT_SECRET` por valores propios y arranca los
-servicios:
+`POSTGRES_PASSWORD` y `JWT_SECRET` por valores propios y arranca los servicios:
 
-Usa contraseñas largas y alfanuméricas para `POSTGRES_PASSWORD` y `ADMIN_PASSWORD`
-(evita problemas de interpolación de Compose). `POSTGRES_PASSWORD` se inserta en la cadena
-Npgsql de la API; `JWT_SECRET` debe tener al menos 32 caracteres.
+Usa una contraseña larga y alfanumérica para `POSTGRES_PASSWORD` (Compose la inserta en la
+cadena Npgsql de la API); `JWT_SECRET` debe tener al menos 32 caracteres.
 
 ```powershell
 if (-not (Test-Path .env)) { Copy-Item .env.example .env }
@@ -124,8 +121,8 @@ y `POSTGRES_USER`. La verificación `docker compose ps postgres` debe mostrar es
 `postgres_data` conserva los datos.
 
 Aunque solo se inicie PostgreSQL, Compose valida las variables de todos los servicios:
-mantén `JWT_SECRET` y `ADMIN_PASSWORD` definidos en `.env` (usa valores locales, no de
-producción).
+mantén `JWT_SECRET` definido en `.env` (usa un valor local, no de producción). El usuario
+administrador se configura editando `004_admin_seed.sql`, no mediante variables de entorno.
 Los scripts de esquema se ejecutan únicamente al crear por primera vez el volumen vacío;
 no uses `docker compose down -v` salvo que quieras borrar la base y sus datos.
 Si el volumen ya estaba inicializado antes de agregar el seed de admin, actualiza el
