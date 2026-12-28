@@ -42,7 +42,7 @@ public static class JwtExtensions
         var secretKey = jwtSettings["SecretKey"] ?? "SUPER_SECRET_KEY_FALLBACK_WITH_ENOUGH_LENGTH";
         var issuer = jwtSettings["Issuer"];
         var audience = jwtSettings["Audience"];
-        var minutes = double.Parse(jwtSettings["ExpirationMinutes"] ?? "60");
+        var minutes = double.Parse(jwtSettings["ExpirationMinutes"] ?? "15");
 
         var claims = new List<Claim>
         {

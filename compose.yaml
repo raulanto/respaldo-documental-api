@@ -35,7 +35,7 @@ services:
       JwtSettings__SecretKey: "${JWT_SECRET:?Configura JWT_SECRET en .env}"
       JwtSettings__Issuer: "${JWT_ISSUER:-ApiRespaldoDocumental}"
       JwtSettings__Audience: "${JWT_AUDIENCE:-ApiRespaldoDocumental}"
-      JwtSettings__ExpirationMinutes: "${JWT_EXPIRATION_MINUTES:-60}"
+      JwtSettings__ExpirationMinutes: "${JWT_EXPIRATION_MINUTES:-15}"
       JwtSettings__RefreshTokenExpirationDays: "${JWT_REFRESH_TOKEN_EXPIRATION_DAYS:-7}"
       FileStorage__RutaBase: /app/uploads
       FileStorage__BlogMediaPath: /app/uploads/blog-media
