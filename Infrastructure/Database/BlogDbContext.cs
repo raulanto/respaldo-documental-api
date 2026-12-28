@@ -255,6 +255,7 @@ public sealed class BlogDbContext(DbContextOptions<BlogDbContext> options)
             entity.Property(x => x.Nombre).HasMaxLength(150);
             entity.HasOne(x => x.Version).WithMany(x => x.Apartados).HasForeignKey(x => x.VersionId)
                 .OnDelete(DeleteBehavior.Cascade).HasConstraintName("FK_BlogVersionApartados_Version");
+            entity.HasQueryFilter(x => x.Version.EliminadoEn == null);
         });
 
         modelBuilder.Entity<BlogVersionRevisor>(entity =>
@@ -264,6 +265,7 @@ public sealed class BlogDbContext(DbContextOptions<BlogDbContext> options)
             entity.Property(x => x.ValidadoEn).HasColumnType("timestamp(0) with time zone");
             entity.HasOne(x => x.Version).WithMany(x => x.Revisores).HasForeignKey(x => x.VersionId)
                 .OnDelete(DeleteBehavior.Cascade).HasConstraintName("FK_BlogVersionRevisores_Version");
+            entity.HasQueryFilter(x => x.Version.EliminadoEn == null);
         });
 
         modelBuilder.Entity<BlogAcuseEnterado>(entity =>
@@ -348,6 +350,7 @@ public sealed class BlogDbContext(DbContextOptions<BlogDbContext> options)
             entity.HasOne(x => x.Blog).WithMany().HasForeignKey(x => x.BlogId)
                 .OnDelete(DeleteBehavior.NoAction).HasConstraintName("FK_ProyectoDocumentos_Blog");
             entity.HasIndex(x => x.BlogId).HasDatabaseName("IX_ProyectoDocumentos_Blog");
+            entity.HasQueryFilter(x => x.Proyecto.EliminadoEn == null);
         });
 
         modelBuilder.Entity<ProyectoEnlace>(entity =>
@@ -364,6 +367,7 @@ public sealed class BlogDbContext(DbContextOptions<BlogDbContext> options)
             entity.HasOne(x => x.Proyecto).WithMany(x => x.Enlaces).HasForeignKey(x => x.ProyectoId)
                 .OnDelete(DeleteBehavior.Cascade).HasConstraintName("FK_ProyectoEnlaces_Proyecto");
             entity.HasIndex(x => x.ProyectoId).HasDatabaseName("IX_ProyectoEnlaces_Proyecto");
+            entity.HasQueryFilter(x => x.Proyecto.EliminadoEn == null);
         });
 
         modelBuilder.Entity<ProyectoInvitacion>(entity =>
@@ -386,6 +390,7 @@ public sealed class BlogDbContext(DbContextOptions<BlogDbContext> options)
                 .IsUnique()
                 .HasFilter("\"UsuarioId\" IS NOT NULL AND \"Estado\" IN ('PENDIENTE','ACEPTADA')")
                 .HasDatabaseName("UX_ProyectoInvitaciones_Proyecto_Usuario");
+            entity.HasQueryFilter(x => x.Proyecto.EliminadoEn == null);
         });
 
         modelBuilder.Entity<Area>(entity =>

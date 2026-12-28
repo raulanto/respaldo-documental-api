@@ -284,4 +284,6 @@ appsettings.json
 .env.*
 !.env.example
 
+build-check/
+
 uploads/
