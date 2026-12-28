@@ -39,7 +39,7 @@ public static class ApiServiceCollectionExtensions
         });
 
         services.AddHealthChecks()
-            .AddCheck<DatabaseHealthCheck>("sqlserver", tags: ["db", "ready"]);
+            .AddCheck<DatabaseHealthCheck>("database", tags: ["db", "ready"]);
 
         return services;
     }

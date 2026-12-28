@@ -1,51 +1,55 @@
-// Core/Services/AuditHelper.cs
-using Audit.Core;
+using System.Text.Json;
 using System.Security.Claims;
-using Microsoft.IdentityModel.JsonWebTokens; // O System.IdentityModel.Tokens.Jwt
+using ApiRespaldoDocumental.Application.Blogs;
+using ApiRespaldoDocumental.Domain.Entities;
+using Microsoft.IdentityModel.JsonWebTokens;
 using ApiRespaldoDocumental.Core.Interfaces;
+
 namespace ApiRespaldoDocumental.Core.Services;
 
 public class AuditHelper : IAuditHelper
 {
     private readonly IHttpContextAccessor _httpContextAccessor;
+    private readonly IBlogDbContext _db;
 
-    public AuditHelper(IHttpContextAccessor httpContextAccessor)
+    public AuditHelper(IHttpContextAccessor httpContextAccessor, IBlogDbContext db)
     {
         _httpContextAccessor = httpContextAccessor;
+        _db = db;
     }
 
     public async Task ExecuteWithAuditAsync(string entidad, string id, string operacion,
         object? anterior, object? nuevo,
         Func<Task> action)
     {
-        // Obtención automática del usuario desde el JWT
         var user = _httpContextAccessor.HttpContext?.User;
-        var userName = user?.FindFirst(JwtRegisteredClaimNames.UniqueName)?.Value 
-                      ?? user?.FindFirst(ClaimTypes.Name)?.Value 
+        var userName = user?.FindFirst(JwtRegisteredClaimNames.UniqueName)?.Value
+                      ?? user?.FindFirst(ClaimTypes.Name)?.Value
                       ?? "Sistema/Anonimo";
 
-        using (var scope = await AuditScope.CreateAsync(new AuditScopeOptions
+        await action();
+
+        var data = JsonSerializer.Serialize(new
         {
             EventType = operacion,
-            ExtraFields = new
+            CustomFields = new
             {
                 Entidad = entidad,
                 EntidadId = id,
                 Usuario = userName,
-                ValoresAnteriores = anterior
+                ValoresAnteriores = anterior,
+                ValoresNuevos = nuevo
             }
-        }))
+        });
+        _db.AuditoriaRegistros.Add(new AuditEntry
         {
-            try
-            {
-                await action();
-                scope.SetCustomField("ValoresNuevos", nuevo);
-            }
-            catch (Exception)
-            {
-                scope.Discard();
-                throw;
-            }
-        }
+            Entidad = entidad,
+            EntidadId = id,
+            Operacion = operacion,
+            Data = data,
+            UsuarioResponsable = userName,
+            FechaEvento = DateTime.UtcNow
+        });
+        await _db.SaveChangesAsync();
     }
 }

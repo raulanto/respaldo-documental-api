@@ -52,7 +52,7 @@ public sealed class AccountEmailService(
         if (string.IsNullOrWhiteSpace(user.Correo))
             return;
 
-        // El usuario ya quedó guardado (Dapper); si falla el encolado no se revierte la operación.
+        // El usuario ya quedó guardado; si falla el encolado no se revierte la operación.
         try
         {
             db.CorreosSalida.Add(new CorreoSalida

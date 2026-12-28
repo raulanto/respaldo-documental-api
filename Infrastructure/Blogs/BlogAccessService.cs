@@ -1,15 +1,13 @@
 using ApiRespaldoDocumental.Application.Blogs;
 using ApiRespaldoDocumental.Domain.Blogs;
 using ApiRespaldoDocumental.Infrastructure.Database;
-using Dapper;
 using Microsoft.EntityFrameworkCore;
 
 namespace ApiRespaldoDocumental.Infrastructure.Blogs;
 
 public sealed class BlogAccessService(
-    IBlogDbContext db,
-    IBlogPermissionService permissions,
-    IDbConnectionFactory connectionFactory) : IBlogAccessService
+    BlogDbContext db,
+    IBlogPermissionService permissions) : IBlogAccessService
 {
     public async Task<(bool Allowed, string Method, long? LinkId)> PuedeVerAsync(
         BlogAccessInfo blog,
@@ -159,21 +157,13 @@ public sealed class BlogAccessService(
         blog.EstadoAprobacion is BlogApprovalStates.NotRequired or BlogApprovalStates.Approved;
 
     public async Task<UsuarioOrganizacion?> GetUserOrganizationAsync(
-        int userId, CancellationToken cancellationToken)
-    {
-        using var connection = await connectionFactory.CreateOpenConnectionAsync();
-        const string sql = """
-            SELECT
-                CASE WHEN a.Activo = 1 THEN u.AreaId END AS AreaId,
-                CASE WHEN c.Activo = 1 AND cargoArea.Activo = 1 THEN u.CargoId END AS CargoId
-            FROM autentificacion.Usuarios u
-            LEFT JOIN autentificacion.Areas a ON a.Id = u.AreaId
-            LEFT JOIN autentificacion.Cargos c ON c.Id = u.CargoId
-            LEFT JOIN autentificacion.Areas cargoArea ON cargoArea.Id = c.AreaId
-            WHERE u.Id = @UserId AND u.Activo = 1;
-            """;
-
-        return await connection.QuerySingleOrDefaultAsync<UsuarioOrganizacion>(
-            new CommandDefinition(sql, new { UserId = userId }, cancellationToken: cancellationToken));
-    }
+        int userId, CancellationToken cancellationToken) =>
+        await db.Usuarios.AsNoTracking()
+            .Where(user => user.Id == userId && user.Activo)
+            .Select(user => new UsuarioOrganizacion(
+                user.AreaCatalogo != null && user.AreaCatalogo.Activo ? user.AreaId : null,
+                user.CargoCatalogo != null && user.CargoCatalogo.Activo && user.CargoCatalogo.Area.Activo
+                    ? user.CargoId
+                    : null))
+            .SingleOrDefaultAsync(cancellationToken);
 }

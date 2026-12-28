@@ -1,30 +1,18 @@
 // Infrastructure/Database/DatabaseHealthCheck.cs
-using System.Data;
-using Dapper;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 
 namespace ApiRespaldoDocumental.Infrastructure.Database;
 
-public class DatabaseHealthCheck : IHealthCheck
+public sealed class DatabaseHealthCheck(BlogDbContext db) : IHealthCheck
 {
-    private readonly IDbConnectionFactory _connectionFactory;
-
-    public DatabaseHealthCheck(IDbConnectionFactory connectionFactory)
-    {
-        _connectionFactory = connectionFactory;
-    }
-
     public async Task<HealthCheckResult> CheckHealthAsync(
         HealthCheckContext context,
         CancellationToken cancellationToken = default)
     {
         try
         {
-            using var connection = await _connectionFactory.CreateOpenConnectionAsync();
-
-            var result = await connection.QueryFirstAsync<int>("SELECT 1");
-
-            return result == 1
+            var canConnect = await db.Database.CanConnectAsync(cancellationToken);
+            return canConnect
                 ? HealthCheckResult.Healthy("Base de datos OK")
                 : HealthCheckResult.Unhealthy("La base de datos no respondió correctamente");
         }

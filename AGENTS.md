@@ -36,7 +36,7 @@ dotnet publish .\ApiRespaldoDocumental.csproj --configuration Release --output .
 ```
 
 - Swagger UI solo se habilita en `Development` (`/swagger`).
-- Health check: `GET /health` (comprueba `SELECT 1` contra SQL Server).
+- Health check: `GET /health` (comprueba la conexión a la base mediante EF Core).
 - **No hay proyecto de pruebas.** Verifica los cambios compilando y probando con
   [ApiRespaldoDocumental.http](./ApiRespaldoDocumental.http) o Swagger.
 - **No hay migraciones EF Core.** El esquema se gestiona con los scripts de `Database/`
@@ -64,11 +64,11 @@ ApiRespaldoDocumental/
 │   └── Services/              AuthService, AuditHelper
 ├── Infrastructure/            Implementaciones concretas
 │   ├── Auth/                  JwtExtensions (configuración y emisión de tokens), IUserAvatarStorage
-│   ├── Administration/        AdministrationService + AdministrationRepository (Dapper)
+│   ├── Administration/        AdministrationService + AdministrationRepository (EF Core)
 │   ├── Blogs/                 BlogService (EF Core), acceso, permisos, Markdown, almacenamiento, mantenimiento
 │   ├── Proyectos/              ProyectoService (EF Core, mismo BlogDbContext)
-│   ├── Database/              BlogDbContext (EF Core), fábrica de conexiones Dapper, health check
-│   └── Repositories/          UsuarioRepository, RefreshTokenRepository (Dapper)
+│   ├── Database/              BlogDbContext (EF Core), health check
+│   └── Repositories/          UsuarioRepository, RefreshTokenRepository (EF Core)
 ├── Common/                    ApiResponse, excepciones HTTP, middleware de errores, paginación
 ├── Database/                  Scripts SQL de esquema, migraciones manuales y seeds
 ├── Properties/launchSettings.json
@@ -93,7 +93,7 @@ no en `Program.cs`:
 | Archivo (`Extensions/`) | Método | Registra |
 |---|---|---|
 | `ApiServiceCollectionExtensions` | `AddApiPresentation()` | controladores, Swagger, SignalR, caché, compresión, FluentValidation, CORS, rate limiting, health checks |
-| `PersistenceServiceCollectionExtensions` | `AddPersistence(config)` | Dapper (`IDbConnectionFactory`, `SqlDateOnlyTypeHandler`), `BlogDbContext`/`IBlogDbContext`, Audit.NET |
+| `PersistenceServiceCollectionExtensions` | `AddPersistence(config)` | `BlogDbContext`/`IBlogDbContext` (EF Core para todos los módulos) |
 | `IdentityServiceCollectionExtensions` | `AddIdentityModule(config)` | JWT, `IAuthService`, repositorios de usuarios y refresh tokens, `IAuditHelper`, fotos de perfil |
 | `AdministrationServiceCollectionExtensions` | `AddAdministrationModule()` | `IAdministrationService`, `IAdministrationRepository` |
 | `DocumentsServiceCollectionExtensions` | `AddDocumentsModule(config)` | servicios de blogs/documentos, plantillas, acceso, permisos, Markdown, archivos, Data Protection, `BlogMaintenanceService` |
@@ -116,7 +116,6 @@ Registros relevantes:
 
 | Servicio | Implementación | Vida |
 |---|---|---|
-| `IDbConnectionFactory` | `SqlServerConnectionFactory` | Singleton |
 | `BlogDbContext` / `IBlogDbContext` | EF Core SQL Server | Scoped |
 | `IBlogService`, `IBlogPermissionService`, `IBlogAccessService` | `Infrastructure/Blogs` | Scoped |
 | `IAdministrationService`, `IAdministrationRepository` | `Infrastructure/Administration` | Scoped |
@@ -124,9 +123,9 @@ Registros relevantes:
 | `IMarkdownRenderer`, `IFileStorage`, `IEmailSender` | `MarkdownRenderer`, `LocalFileStorage`, `SmtpEmailSender` | Singleton |
 | `BlogMaintenanceService`, `EmailOutboxWorker` | Hosted services (mantenimiento cada hora; bandeja de correo cada `IntervaloEnvioSegundos`) | — |
 
-También configura: Audit.NET → tabla `autentificacion.auditoriaregistros`, la política de
-rate limiting `BlogSharedRead` (20 req/min por IP), el registro automático de validadores
-FluentValidation, la licencia Community de QuestPDF y el `SqlDateOnlyTypeHandler` de Dapper.
+También configura: `AuditHelper` → tabla `autentificacion.AuditoriaRegistros` mediante EF Core,
+la política de rate limiting `BlogSharedRead` (20 req/min por IP), el registro automático
+de validadores FluentValidation y la licencia Community de QuestPDF.
 
 ### 4.2 `Controllers/` — capa HTTP
 
@@ -214,23 +213,21 @@ distintas. Ver [CIRCULARES_FLUJO.md](./CIRCULARES_FLUJO.md).
   blogs — y se borra la anterior al reemplazarla). `FotoPerfilUrl` (resuelta por
   `UsuarioMapping.ResolveFotoPerfilUrl`) viaja en `UsuarioProfile`, `UsuarioBasic` y
   `ManagedUserDto`.
-- `AuditHelper.ExecuteWithAuditAsync`: envuelve una operación en un `AuditScope` de
-  Audit.NET, toma el usuario del JWT y descarta el evento si la operación falla. Lo usa
-  `UsuarioRepository`.
+- `AuditHelper.ExecuteWithAuditAsync`: ejecuta la operación y, si tiene éxito, registra
+  el usuario del JWT, los valores anterior/nuevo y el tipo de operación en
+  `autentificacion.AuditoriaRegistros` mediante EF Core. Lo usa `UsuarioRepository`.
 - Nota: `IAditHelper.cs` (nombre con errata) declara la interfaz en el namespace
   `Core.Services`, no en `Core.Interfaces`.
 
 ### 4.6 `Infrastructure/` — implementaciones
 
-**Acceso a datos — dos tecnologías conviven:**
-
-- **EF Core** (`BlogDbContext`) para el módulo de blogs/documentos. Mapea tablas existentes
-  de los esquemas `documentos` y `autentificacion` (`Areas`, `Cargos`). Cualquier cambio de
-  modelo exige un script SQL equivalente en `Database/` y su configuración en
-  `OnModelCreating` (nombres de índices y constraints incluidos).
-- **Dapper** (`IDbConnectionFactory`) para autenticación, administración, permisos y
-  organización del usuario. SQL en raw string literals (`"""`), siempre parametrizado
-  y con `CommandDefinition` + `cancellationToken`.
+**Acceso a datos:** todos los módulos usan EF Core a través de `BlogDbContext`. El contexto
+mapea documentos, proyectos, usuarios, roles, permisos, refresh tokens, áreas/cargos y
+auditoría. Las consultas y escrituras nuevas deben expresarse con LINQ/EF Core; no se usa
+Dapper ni SQL directo. Cualquier cambio de modelo exige un script SQL equivalente en
+`Database/` y su configuración en `OnModelCreating` (nombres de índices y constraints
+incluidos). El proveedor configurado todavía es SQL Server; el cambio a PostgreSQL y el
+port completo del esquema son fases posteriores.
 
 **Blogs (`Infrastructure/Blogs/`):**
 
@@ -362,8 +359,8 @@ distintas. Ver [CIRCULARES_FLUJO.md](./CIRCULARES_FLUJO.md).
 
 **Administración (`Infrastructure/Administration/`):** `AdministrationService` comprueba
 permisos (`areas.editar`, `usuarios.editar`, `usuarios.roles.editar`, `roles.editar`),
-unicidad de nombres (`409`) y coherencia área/cargo; `AdministrationRepository` ejecuta
-el SQL con Dapper. Las bajas son desactivaciones (`Activo = 0`).
+unicidad de nombres (`409`) y coherencia área/cargo; `AdministrationRepository` consulta
+y persiste con EF Core. Las bajas son desactivaciones (`Activo = 0`).
 
 **Auth (`Infrastructure/Auth/JwtExtensions.cs`):** valida issuer, audience, lifetime y
 firma con `ClockSkew = 0`. Claims emitidos: `sub`, `unique_name`, `email`, `jti` y un
@@ -418,9 +415,9 @@ haya que soportar rollback y documenta su lugar en esta tabla y en el README.
 **Port inicial a PostgreSQL:** `Database/PostgreSQL/001_autentificacion.sql` y
 `Database/PostgreSQL/002_documentos.sql` son equivalentes solo a las tablas base de los
 dos primeros scripts de SQL Server. No incluyen las migraciones manuales posteriores ni
-hacen que la API sea compatible con PostgreSQL; EF Core, Dapper y Audit.NET aún dependen
-de SQL Server. Los identificadores PascalCase van entre comillas para conservar sus
-nombres; las consultas Dapper deberán adaptarse al dialecto y a esos identificadores.
+hacen que la API sea compatible con PostgreSQL; el proveedor y los mapeos de EF Core aún
+dependen de SQL Server. Los identificadores PascalCase van entre comillas para conservar
+sus nombres.
 
 ---
 
@@ -429,7 +426,7 @@ nombres; las consultas Dapper deberán adaptarse al dialecto y a esos identifica
 Un **proyecto** es una colección con nombre (`Nombre`, `Descripcion` opcional) que agrupa
 blogs/documentos **ya existentes**, de cualquier categoría, por referencia (`ProyectoDocumento`
 guarda `BlogId`, no copia contenido). Vive en `BlogDbContext` (mismo EF Core que Blogs, tablas
-`documentos.Proyectos`/`ProyectoDocumentos`/`ProyectoEnlaces`), no en Dapper.
+`documentos.Proyectos`/`ProyectoDocumentos`/`ProyectoEnlaces`), dentro del mismo contexto EF Core.
 
 - `IProyectoService`/`ProyectoService` (`Infrastructure/Proyectos/`): CRUD de proyectos, adjuntar
   y quitar documentos, y el ciclo de vida de sus enlaces. `EliminadoEn` es borrado lógico con
@@ -539,7 +536,7 @@ Claves de `appsettings.json` (sobrescribibles por variables de entorno con `__`)
 
 | Clave | Uso |
 |---|---|
-| `ConnectionStrings:DefaultConnection` | SQL Server (EF Core, Dapper y Audit.NET) |
+| `ConnectionStrings:DefaultConnection` | SQL Server (proveedor EF Core actual) |
 | `JwtSettings:SecretKey`, `Issuer`, `Audience`, `ExpirationMinutes` | Emisión/validación del JWT |
 | `JwtSettings:RefreshTokenExpirationDays` | Vigencia del refresh token (por defecto 7) |
 | `FileStorage:RutaBase` | Carpeta servida en `/uploads` |
@@ -568,7 +565,7 @@ entorno o *user secrets*.
 
 **Nuevo endpoint de administración**
 1. DTO/request (con DataAnnotations) e interfaz en `Application/Management/ManagementContracts.cs`.
-2. SQL Dapper en `AdministrationRepository`; reglas y permiso en `AdministrationService`.
+2. Consultas EF Core en `AdministrationRepository`; reglas y permisos en `AdministrationService`.
 3. Controlador heredando de `ManagementControllerBase`.
 
 ---

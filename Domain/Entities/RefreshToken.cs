@@ -8,4 +8,5 @@ public class RefreshToken
     public DateTime Expiracion { get; set; }
     public bool Revocado { get; set; } = false;
     public DateTime FechaCreacion { get; set; } = DateTime.UtcNow;
+    public Usuario Usuario { get; set; } = null!;
 }

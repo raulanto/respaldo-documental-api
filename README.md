@@ -14,11 +14,11 @@ usuarios, roles y permisos.
 |---|---|
 | Runtime | .NET 10 / ASP.NET Core (controladores) |
 | Base de datos | SQL Server (puerto TCP 1433) |
-| Acceso a datos | EF Core 10 (módulo de blogs) y Dapper (auth y administración) |
+| Acceso a datos | EF Core 10 para todos los módulos |
 | Seguridad | JWT Bearer, refresh tokens rotativos, BCrypt, rate limiting |
 | Validación | FluentValidation y DataAnnotations |
 | Contenido | Markdig (Markdown) + HtmlSanitizer |
-| Logs y auditoría | Serilog (consola y `logs/`), Audit.NET (SQL Server) |
+| Logs y auditoría | Serilog (consola y `logs/`), auditoría persistida con EF Core |
 | Documentación | Swagger / OpenAPI (solo en Development) |
 
 ## Estructura
@@ -28,7 +28,7 @@ Controllers/      Endpoints HTTP
 Application/      DTOs, requests, interfaces de servicio y validadores
 Domain/           Entidades y constantes de dominio
 Core/             Autenticación y auditoría
-Infrastructure/   EF Core, Dapper, servicios de blogs y administración, JWT
+Infrastructure/   EF Core, servicios de blogs y administración, JWT
 Common/           ApiResponse, excepciones HTTP, middleware de errores
 Database/         Scripts SQL de esquema, migraciones manuales y seeds
 ```
@@ -71,8 +71,9 @@ existentes. Ejecuta los scripts de `Database/` en este orden:
 > [`Database/PostgreSQL/`](./Database/PostgreSQL/), en el mismo orden de ejecución que los
 > dos primeros scripts de SQL Server. Solo cubre las tablas de `autentificacion.sql` y
 > `documentos.sql`; no incluye los cambios posteriores del esquema. La API todavía no
-> puede conectarse a PostgreSQL: EF Core, Dapper y Audit.NET siguen configurados para SQL
-> Server. No lo uses para producción ni como reemplazo del esquema completo.
+> puede conectarse a PostgreSQL: EF Core aún está configurado con el proveedor de SQL
+> Server, sus mapeos incluyen tipos/funciones específicos y faltan scripts del esquema
+> completo. No lo uses para producción ni como reemplazo del esquema completo.
 
 1. `autentificacion.sql` — usuarios, roles, permisos, refresh tokens y auditoría.
 2. `documentos.sql` — `Blogs`, `Etiquetas`, `BlogEtiquetas`, `BlogMedia`,

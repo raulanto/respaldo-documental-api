@@ -33,6 +33,13 @@ public sealed class BlogDbContext(DbContextOptions<BlogDbContext> options)
     public DbSet<ProyectoDocumento> ProyectoDocumentos => Set<ProyectoDocumento>();
     public DbSet<ProyectoEnlace> ProyectoEnlaces => Set<ProyectoEnlace>();
     public DbSet<ProyectoInvitacion> ProyectoInvitaciones => Set<ProyectoInvitacion>();
+    public DbSet<Usuario> Usuarios => Set<Usuario>();
+    public DbSet<Rol> Roles => Set<Rol>();
+    public DbSet<Permiso> Permisos => Set<Permiso>();
+    public DbSet<UsuarioRol> UsuariosRoles => Set<UsuarioRol>();
+    public DbSet<RolPermiso> RolesPermisos => Set<RolPermiso>();
+    public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
+    public DbSet<AuditEntry> AuditoriaRegistros => Set<AuditEntry>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -418,6 +425,100 @@ public sealed class BlogDbContext(DbContextOptions<BlogDbContext> options)
             entity.HasOne(x => x.Area).WithMany(x => x.Cargos).HasForeignKey(x => x.AreaId)
                 .OnDelete(DeleteBehavior.NoAction).HasConstraintName("FK_Cargos_Area");
             entity.HasIndex(x => new { x.AreaId, x.Nombre }).IsUnique().HasDatabaseName("UQ_Cargos_Area_Nombre");
+        });
+
+        modelBuilder.Entity<Usuario>(entity =>
+        {
+            entity.ToTable("Usuarios", "autentificacion");
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.Id).UseIdentityColumn();
+            entity.Property(x => x.NombreUsuario).HasMaxLength(50).IsRequired();
+            entity.Property(x => x.Correo).HasMaxLength(100).IsRequired();
+            entity.Property(x => x.PasswordHash).HasMaxLength(255).IsRequired();
+            entity.Property(x => x.Area).HasMaxLength(100);
+            entity.Property(x => x.Cargo).HasMaxLength(100);
+            entity.Property(x => x.Activo).HasDefaultValue(true);
+            entity.Property(x => x.FechaCreacion).HasColumnType("datetime2").HasDefaultValueSql("GETDATE()");
+            entity.Property(x => x.FotoPerfilRuta).HasMaxLength(500);
+            entity.Ignore(x => x.AreaNombre);
+            entity.Ignore(x => x.CargoNombre);
+            entity.HasIndex(x => x.NombreUsuario).IsUnique().HasDatabaseName("UQ_NombreUsuario");
+            entity.HasIndex(x => x.Correo).IsUnique().HasDatabaseName("UQ_Correo");
+            entity.HasOne(x => x.AreaCatalogo).WithMany().HasForeignKey(x => x.AreaId)
+                .OnDelete(DeleteBehavior.NoAction).HasConstraintName("FK_Usuarios_Area");
+            entity.HasOne(x => x.CargoCatalogo).WithMany().HasForeignKey(x => x.CargoId)
+                .OnDelete(DeleteBehavior.NoAction).HasConstraintName("FK_Usuarios_Cargo");
+        });
+
+        modelBuilder.Entity<Rol>(entity =>
+        {
+            entity.ToTable("Roles", "autentificacion");
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.Id).UseIdentityColumn();
+            entity.Property(x => x.Nombre).HasMaxLength(100).IsRequired();
+            entity.Property(x => x.Descripcion).HasMaxLength(250);
+            entity.Property(x => x.Activo).HasDefaultValue(true);
+            entity.Property(x => x.FechaCreacion).HasColumnType("datetime2(0)")
+                .HasDefaultValueSql("SYSUTCDATETIME()");
+            entity.HasIndex(x => x.Nombre).IsUnique().HasDatabaseName("UQ_Roles_Nombre");
+        });
+
+        modelBuilder.Entity<Permiso>(entity =>
+        {
+            entity.ToTable("Permisos", "autentificacion");
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.Id).UseIdentityColumn();
+            entity.Property(x => x.Nombre).HasMaxLength(100).IsRequired();
+            entity.Property(x => x.Descripcion).HasMaxLength(250);
+            entity.HasIndex(x => x.Nombre).IsUnique().HasDatabaseName("UQ_Permisos_Nombre");
+        });
+
+        modelBuilder.Entity<UsuarioRol>(entity =>
+        {
+            entity.ToTable("Usuarios_Roles", "autentificacion");
+            entity.HasKey(x => new { x.UsuarioId, x.RolId });
+            entity.HasOne(x => x.Usuario).WithMany(x => x.UsuariosRoles).HasForeignKey(x => x.UsuarioId)
+                .OnDelete(DeleteBehavior.NoAction).HasConstraintName("FK_Usuarios_Roles_Usuarios");
+            entity.HasOne(x => x.Rol).WithMany(x => x.UsuariosRoles).HasForeignKey(x => x.RolId)
+                .OnDelete(DeleteBehavior.NoAction).HasConstraintName("FK_Usuarios_Roles_Roles");
+        });
+
+        modelBuilder.Entity<RolPermiso>(entity =>
+        {
+            entity.ToTable("Roles_Permisos", "autentificacion");
+            entity.HasKey(x => new { x.RolId, x.PermisoId });
+            entity.HasOne(x => x.Rol).WithMany(x => x.RolesPermisos).HasForeignKey(x => x.RolId)
+                .OnDelete(DeleteBehavior.NoAction).HasConstraintName("FK_Roles_Permisos_Roles");
+            entity.HasOne(x => x.Permiso).WithMany(x => x.RolesPermisos).HasForeignKey(x => x.PermisoId)
+                .OnDelete(DeleteBehavior.NoAction).HasConstraintName("FK_Roles_Permisos_Permisos");
+        });
+
+        modelBuilder.Entity<RefreshToken>(entity =>
+        {
+            entity.ToTable("RefreshTokens", "autentificacion");
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.Id).UseIdentityColumn();
+            entity.Property(x => x.Token).HasMaxLength(512).IsRequired();
+            entity.Property(x => x.Expiracion).HasColumnType("datetime2").IsRequired();
+            entity.Property(x => x.Revocado).HasDefaultValue(false);
+            entity.Property(x => x.FechaCreacion).HasColumnType("datetime2").HasDefaultValueSql("GETDATE()");
+            entity.HasIndex(x => x.Token).IsUnique().HasDatabaseName("UQ_RefreshTokens_Token");
+            entity.HasIndex(x => x.UsuarioId).HasDatabaseName("IX_RefreshTokens_UsuarioId");
+            entity.HasOne(x => x.Usuario).WithMany(x => x.RefreshTokens).HasForeignKey(x => x.UsuarioId)
+                .OnDelete(DeleteBehavior.Cascade).HasConstraintName("FK_RefreshTokens_Usuarios");
+        });
+
+        modelBuilder.Entity<AuditEntry>(entity =>
+        {
+            entity.ToTable("AuditoriaRegistros", "autentificacion");
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.Id).UseIdentityColumn();
+            entity.Property(x => x.Entidad).HasMaxLength(100);
+            entity.Property(x => x.EntidadId).HasMaxLength(50);
+            entity.Property(x => x.Operacion).HasMaxLength(20);
+            entity.Property(x => x.Data).HasColumnType("nvarchar(max)");
+            entity.Property(x => x.UsuarioResponsable).HasMaxLength(100);
+            entity.Property(x => x.FechaEvento).HasColumnType("datetime2").HasDefaultValueSql("GETDATE()");
         });
     }
 }

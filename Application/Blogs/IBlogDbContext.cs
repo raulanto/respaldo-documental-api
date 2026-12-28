@@ -1,4 +1,5 @@
 using ApiRespaldoDocumental.Domain.Blogs;
+using ApiRespaldoDocumental.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 
 namespace ApiRespaldoDocumental.Application.Blogs;
@@ -14,5 +15,6 @@ public interface IBlogDbContext
     DbSet<BlogAccesoLog> BlogAccesosLog { get; }
     DbSet<BlogTemplate> BlogPlantillas { get; }
     DbSet<BlogAcuseEnterado> BlogAcusesEnterado { get; }
+    DbSet<AuditEntry> AuditoriaRegistros { get; }
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 }

@@ -1,9 +1,9 @@
 using System.Net;
 using ApiRespaldoDocumental.Application.Notifications;
 using ApiRespaldoDocumental.Domain.Blogs;
+using ApiRespaldoDocumental.Domain.Entities;
 using ApiRespaldoDocumental.Domain.Notifications;
 using ApiRespaldoDocumental.Infrastructure.Database;
-using Dapper;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 
@@ -12,7 +12,6 @@ namespace ApiRespaldoDocumental.Infrastructure.Notifications;
 /// <summary>Convierte un <see cref="NotificacionCorreo"/> en los correos individuales de sus destinatarios.</summary>
 public sealed class NotificationEmailBuilder(
     BlogDbContext db,
-    IDbConnectionFactory connectionFactory,
     IOptionsMonitor<EmailSettings> options)
 {
     private const string CircularPermission = "blog-ver-circulares";
@@ -147,57 +146,49 @@ public sealed class NotificationEmailBuilder(
     /// </summary>
     private async Task<IReadOnlyList<Recipient>> GetAudienceAsync(Blog blog, CancellationToken cancellationToken)
     {
-        const string baseSelect = """
-            SELECT DISTINCT u.Id, u.NombreUsuario, u.Correo
-            FROM autentificacion.Usuarios u
-            WHERE u.Activo = 1 AND u.Correo IS NOT NULL AND LTRIM(RTRIM(u.Correo)) <> ''
-            """;
         if (blog.Visibilidad == BlogVisibilities.Private)
             return [];
 
+        IQueryable<Usuario> users = db.Usuarios.AsNoTracking()
+            .Where(user => user.Activo && user.Correo != null && user.Correo.Trim() != "");
         var areaIds = blog.AreasDestino.Select(x => x.AreaId).ToArray();
         var cargoIds = blog.CargosDestino.Select(x => x.CargoId).ToArray();
         var hasTargets = BlogCategories.SupportsAudienceTargeting(blog.Categoria) &&
                          (areaIds.Length > 0 || cargoIds.Length > 0);
 
-        string sql;
         if (hasTargets)
         {
-            sql = baseSelect + " AND (u.AreaId IN @AreaIds OR u.CargoId IN @CargoIds)";
+            users = users.Where(user =>
+                (areaIds.Length > 0 && user.AreaId.HasValue && areaIds.Contains(user.AreaId.Value)) ||
+                (cargoIds.Length > 0 && user.CargoId.HasValue && cargoIds.Contains(user.CargoId.Value)));
         }
         else if (BlogCategories.IsAreaRestricted(blog.Categoria) || blog.Visibilidad == BlogVisibilities.Public)
         {
-            sql = baseSelect;
+            return DistinctByEmail(await users
+                .Select(user => new Recipient(user.Id, user.NombreUsuario, user.Correo))
+                .ToListAsync(cancellationToken));
         }
         else
         {
-            var conditions = new List<string>();
-            if (blog.Categoria == BlogCategories.Circulars)
-                conditions.Add("""
-                    EXISTS (
-                        SELECT 1
-                        FROM autentificacion.Usuarios_Roles ur
-                        INNER JOIN autentificacion.Roles r ON r.Id = ur.RolId AND r.Activo = 1
-                        INNER JOIN autentificacion.Roles_Permisos rp ON rp.RolId = ur.RolId
-                        INNER JOIN autentificacion.Permisos p ON p.Id = rp.PermisoId
-                        WHERE ur.UsuarioId = u.Id AND p.Nombre = @Permission)
-                    """);
-            if (blog.Visibilidad == BlogVisibilities.Invited)
-                conditions.Add("""
-                    EXISTS (
-                        SELECT 1 FROM documentos.BlogInvitaciones i
-                        WHERE i.BlogId = @BlogId AND i.UsuarioId = u.Id AND i.Estado = 'ACEPTADA')
-                    """);
-            if (conditions.Count == 0)
+            var isCircular = blog.Categoria == BlogCategories.Circulars;
+            var isInvited = blog.Visibilidad == BlogVisibilities.Invited;
+            if (!isCircular && !isInvited)
                 return [];
-            sql = baseSelect + " AND (" + string.Join(" OR ", conditions) + ")";
+
+            users = users.Where(user =>
+                (isCircular && user.UsuariosRoles.Any(userRole =>
+                    userRole.Rol.Activo &&
+                    userRole.Rol.RolesPermisos.Any(rolePermission =>
+                        rolePermission.Permiso.Nombre == CircularPermission))) ||
+                (isInvited && db.BlogInvitaciones.Any(invitation =>
+                    invitation.BlogId == blog.Id &&
+                    invitation.UsuarioId == user.Id &&
+                    invitation.Estado == BlogInvitationStates.Accepted)));
         }
 
-        using var connection = await connectionFactory.CreateOpenConnectionAsync();
-        var users = await connection.QueryAsync<Recipient>(new CommandDefinition(sql,
-            new { AreaIds = areaIds, CargoIds = cargoIds, Permission = CircularPermission, BlogId = blog.Id },
-            cancellationToken: cancellationToken));
-        return DistinctByEmail(users);
+        return DistinctByEmail(await users
+            .Select(user => new Recipient(user.Id, user.NombreUsuario, user.Correo))
+            .ToListAsync(cancellationToken));
     }
 
     private async Task<IReadOnlyList<Recipient>> GetUsersByIdAsync(
@@ -207,14 +198,13 @@ public sealed class NotificationEmailBuilder(
         if (distinctIds.Length == 0)
             return [];
 
-        const string sql = """
-            SELECT u.Id, u.NombreUsuario, u.Correo
-            FROM autentificacion.Usuarios u
-            WHERE u.Id IN @Ids AND u.Activo = 1 AND u.Correo IS NOT NULL AND LTRIM(RTRIM(u.Correo)) <> ''
-            """;
-        using var connection = await connectionFactory.CreateOpenConnectionAsync();
-        var users = await connection.QueryAsync<Recipient>(
-            new CommandDefinition(sql, new { Ids = distinctIds }, cancellationToken: cancellationToken));
+        var users = await db.Usuarios.AsNoTracking()
+            .Where(user => distinctIds.Contains(user.Id) &&
+                           user.Activo &&
+                           user.Correo != null &&
+                           user.Correo.Trim() != "")
+            .Select(user => new Recipient(user.Id, user.NombreUsuario, user.Correo))
+            .ToListAsync(cancellationToken);
         return DistinctByEmail(users);
     }
 
