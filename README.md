@@ -67,13 +67,13 @@ La tabla de auditoría debe existir en el esquema `autentificacion` y llamarse
 La API **no ejecuta migraciones ni modifica el esquema**: EF Core solo mapea tablas
 existentes. Ejecuta los scripts de `Database/` en este orden:
 
-> **PostgreSQL:** existe un port inicial del esquema base en
-> [`Database/PostgreSQL/`](./Database/PostgreSQL/), en el mismo orden de ejecución que los
-> dos primeros scripts de SQL Server. Solo cubre las tablas de `autentificacion.sql` y
-> `documentos.sql`; no incluye los cambios posteriores del esquema. La API todavía no
-> puede conectarse a PostgreSQL: EF Core aún está configurado con el proveedor de SQL
-> Server, sus mapeos incluyen tipos/funciones específicos y faltan scripts del esquema
-> completo. No lo uses para producción ni como reemplazo del esquema completo.
+> **PostgreSQL:** [`Database/PostgreSQL/`](./Database/PostgreSQL/) contiene scripts de
+> bootstrap para crear el esquema completo en una base nueva. Ejecuta `001_autentificacion.sql`,
+> `002_documentos.sql` y `003_modulos.sql`, en ese orden. No migran datos desde SQL Server ni
+> actualizan una base PostgreSQL existente: `IF NOT EXISTS` no agrega columnas faltantes.
+> La API todavía no puede conectarse a PostgreSQL; el proveedor y varios mapeos de EF Core
+> siguen dependiendo de SQL Server. No apuntes la API a esta base hasta completar y validar
+> el cambio de proveedor.
 
 1. `autentificacion.sql` — usuarios, roles, permisos, refresh tokens y auditoría.
 2. `documentos.sql` — `Blogs`, `Etiquetas`, `BlogEtiquetas`, `BlogMedia`,
