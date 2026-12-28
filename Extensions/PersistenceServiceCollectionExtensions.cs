@@ -13,7 +13,7 @@ public static class PersistenceServiceCollectionExtensions
     {
         var connectionString = configuration.GetConnectionString(ConnectionStringName);
 
-        services.AddDbContext<BlogDbContext>(options => options.UseSqlServer(connectionString));
+        services.AddDbContext<BlogDbContext>(options => options.UseNpgsql(connectionString));
         services.AddScoped<IBlogDbContext>(provider => provider.GetRequiredService<BlogDbContext>());
 
         return services;

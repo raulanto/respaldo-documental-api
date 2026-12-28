@@ -60,7 +60,7 @@ public sealed record ProyectoLinkCreatedDto(
 
 public sealed record CreateProyectoLinkRequest(
     string? Codigo = null,
-    DateTime? ExpiraEn = null,
+    DateTimeOffset? ExpiraEn = null,
     int? MaxUsos = null);
 
 /// <summary><c>Codigo</c>: como en <c>ProyectoLinkDto</c>; solo para quien administra la invitación.</summary>
@@ -78,7 +78,7 @@ public sealed record ProyectoInvitationCreatedDto(
 /// <c>MaxUsos</c>: máximo de lecturas con el token (null = ilimitadas).
 /// </summary>
 public sealed record CreateProyectoInvitationRequest(
-    int? UsuarioId, string? Email, DateTime? ExpiraEn, string? Codigo = null, int? MaxUsos = null);
+    int? UsuarioId, string? Email, DateTimeOffset? ExpiraEn, string? Codigo = null, int? MaxUsos = null);
 
 /// <summary>
 /// Lectura pública (enlace, sin sesión): solo los documentos publicados (y validados si aplica),

@@ -9,7 +9,7 @@ el contrato HTTP completo, [API_ENDPOINTS.md](./API_ENDPOINTS.md).
 
 ## 1. Resumen del proyecto
 
-API REST en **ASP.NET Core (.NET 10)** sobre **SQL Server** para la gestión documental
+API REST en **ASP.NET Core (.NET 10)** sobre **PostgreSQL** para la gestión documental
 interna:
 
 - **Autenticación** con JWT + refresh tokens rotativos (BCrypt para contraseñas).
@@ -116,7 +116,7 @@ Registros relevantes:
 
 | Servicio | Implementación | Vida |
 |---|---|---|
-| `BlogDbContext` / `IBlogDbContext` | EF Core SQL Server | Scoped |
+| `BlogDbContext` / `IBlogDbContext` | EF Core con Npgsql | Scoped |
 | `IBlogService`, `IBlogPermissionService`, `IBlogAccessService` | `Infrastructure/Blogs` | Scoped |
 | `IAdministrationService`, `IAdministrationRepository` | `Infrastructure/Administration` | Scoped |
 | `IAuthService`, `IUsuarioRepository`, `IRefreshTokenRepository`, `IAuditHelper` | `Core` / `Infrastructure/Repositories` | Scoped |
@@ -226,8 +226,8 @@ mapea documentos, proyectos, usuarios, roles, permisos, refresh tokens, áreas/c
 auditoría. Las consultas y escrituras nuevas deben expresarse con LINQ/EF Core; no se usa
 Dapper ni SQL directo. Cualquier cambio de modelo exige un script SQL equivalente en
 `Database/` y su configuración en `OnModelCreating` (nombres de índices y constraints
-incluidos). El proveedor configurado todavía es SQL Server; el cambio a PostgreSQL y el
-port completo del esquema son fases posteriores.
+incluidos). El proveedor es Npgsql. Las fechas se guardan como instantes UTC en
+`timestamp with time zone`; los defaults SQL del modelo deben ser compatibles con PostgreSQL.
 
 **Blogs (`Infrastructure/Blogs/`):**
 
@@ -417,8 +417,8 @@ haya que soportar rollback y documenta su lugar en esta tabla y en el README.
 Incluyen las tablas y permisos de los módulos actuales, pero no migran datos desde SQL Server
 ni alteran columnas faltantes en una base PostgreSQL ya creada (`IF NOT EXISTS` solo omite
 objetos existentes). Los identificadores PascalCase van entre comillas para conservar sus
-nombres. Esto no hace que la API sea compatible con PostgreSQL: el proveedor y varios
-mapeos de EF Core aún dependen de SQL Server.
+nombres. Las tablas de SQL Server permanecen como scripts de referencia; no se ejecutan
+contra PostgreSQL.
 
 ---
 
@@ -537,7 +537,7 @@ Claves de `appsettings.json` (sobrescribibles por variables de entorno con `__`)
 
 | Clave | Uso |
 |---|---|
-| `ConnectionStrings:DefaultConnection` | SQL Server (proveedor EF Core actual) |
+| `ConnectionStrings:DefaultConnection` | Npgsql (`Host`, `Port`, `Database`, `Username`, `Password`) |
 | `JwtSettings:SecretKey`, `Issuer`, `Audience`, `ExpirationMinutes` | Emisión/validación del JWT |
 | `JwtSettings:RefreshTokenExpirationDays` | Vigencia del refresh token (por defecto 7) |
 | `FileStorage:RutaBase` | Carpeta servida en `/uploads` |

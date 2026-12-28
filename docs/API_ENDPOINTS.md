@@ -780,7 +780,8 @@ Authorization: Bearer <token-con-blogs.editar>
 
 ### Enlaces compartidos e invitaciones
 
-El cuerpo para crear un enlace acepta `expiraEn` (fecha futura opcional),
+El cuerpo para crear un enlace acepta `expiraEn` (fecha futura opcional, ISO 8601
+con zona horaria, por ejemplo `Z` o `-06:00`; se normaliza a UTC),
 `maxUsos` (entero positivo opcional) y `codigo` (opcional). Si se devuelve un
 código, guárdalo: solo se muestra al crear el enlace.
 
@@ -825,7 +826,8 @@ Authorization: Bearer <token-del-autor-o-blogs.compartir>
 ```
 
 Para una invitación, envía exactamente uno de `usuarioId` o `email`.
-`expiraEn` es opcional, pero si se envía debe ser una fecha futura. Al crearla
+`expiraEn` es opcional, pero si se envía debe incluir zona horaria y ser una fecha
+futura; se normaliza a UTC. Al crearla
 se deja en la bandeja de salida (`documentos.CorreosSalida`) un correo con el
 enlace de acceso: a la dirección indicada o, si es un usuario, a su correo
 registrado. Un usuario con una invitación activa para el mismo contenido

@@ -210,7 +210,7 @@ public sealed class ProyectoService(
             Token = WebEncoders.Base64UrlEncode(RandomNumberGenerator.GetBytes(32)),
             CodigoHash = code is null ? null : BCrypt.Net.BCrypt.HashPassword(code),
             CodigoCifrado = code is null ? null : linkCodeProtector.Protect(code),
-            ExpiraEn = request.ExpiraEn,
+            ExpiraEn = request.ExpiraEn?.UtcDateTime,
             MaxUsos = request.MaxUsos,
             CreadoPorId = userId,
             CreadoEn = DateTime.UtcNow
@@ -349,7 +349,7 @@ public sealed class ProyectoService(
             UsuarioId = request.UsuarioId,
             Email = request.Email?.Trim(),
             Token = WebEncoders.Base64UrlEncode(RandomNumberGenerator.GetBytes(32)),
-            ExpiraEn = request.ExpiraEn,
+            ExpiraEn = request.ExpiraEn?.UtcDateTime,
             CodigoHash = code is null ? null : BCrypt.Net.BCrypt.HashPassword(code),
             CodigoCifrado = code is null ? null : linkCodeProtector.Protect(code),
             MaxUsos = request.MaxUsos,

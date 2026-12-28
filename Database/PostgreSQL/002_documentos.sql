@@ -4,10 +4,10 @@ CREATE TABLE IF NOT EXISTS documentos."BlogPlantillas" (
     "Id" varchar(32) PRIMARY KEY,
     "Nombre" varchar(150) NOT NULL,
     "ConfiguracionJson" text NOT NULL,
-    "CreadoEn" timestamp(0) without time zone NOT NULL
-        DEFAULT (CURRENT_TIMESTAMP AT TIME ZONE 'UTC')::timestamp(0),
-    "ActualizadoEn" timestamp(0) without time zone NOT NULL
-        DEFAULT (CURRENT_TIMESTAMP AT TIME ZONE 'UTC')::timestamp(0)
+    "CreadoEn" timestamp(0) with time zone NOT NULL
+        DEFAULT CURRENT_TIMESTAMP(0),
+    "ActualizadoEn" timestamp(0) with time zone NOT NULL
+        DEFAULT CURRENT_TIMESTAMP(0)
 );
 
 CREATE TABLE IF NOT EXISTS documentos."Blogs" (
@@ -27,7 +27,7 @@ CREATE TABLE IF NOT EXISTS documentos."Blogs" (
     "ContenidoPdfMediaId" bigint,
     "EstadoAprobacion" varchar(20) NOT NULL DEFAULT 'NO_REQUERIDA',
     "AprobadoPorId" integer,
-    "AprobadoEn" timestamp(0) without time zone,
+    "AprobadoEn" timestamp(0) with time zone,
     "AreaDestino" varchar(100),
     "CargoDestino" varchar(100),
     "AreaDestinoId" integer,
@@ -35,11 +35,11 @@ CREATE TABLE IF NOT EXISTS documentos."Blogs" (
     "Estado" varchar(20) NOT NULL DEFAULT 'BORRADOR',
     "Visibilidad" varchar(20) NOT NULL DEFAULT 'PRIVADO',
     "CreadoPorId" integer NOT NULL,
-    "CreadoEn" timestamp(0) without time zone NOT NULL
-        DEFAULT (CURRENT_TIMESTAMP AT TIME ZONE 'UTC')::timestamp(0),
-    "ActualizadoEn" timestamp(0) without time zone,
-    "PublicadoEn" timestamp(0) without time zone,
-    "EliminadoEn" timestamp(0) without time zone,
+    "CreadoEn" timestamp(0) with time zone NOT NULL
+        DEFAULT CURRENT_TIMESTAMP(0),
+    "ActualizadoEn" timestamp(0) with time zone,
+    "PublicadoEn" timestamp(0) with time zone,
+    "EliminadoEn" timestamp(0) with time zone,
     CONSTRAINT "UQ_Blogs_Slug" UNIQUE ("Slug"),
     CONSTRAINT "FK_Blogs_Usuario"
         FOREIGN KEY ("CreadoPorId") REFERENCES autentificacion."Usuarios" ("Id"),
@@ -97,8 +97,8 @@ CREATE TABLE IF NOT EXISTS documentos."BlogMedia" (
     "RutaStorage" varchar(500) NOT NULL,
     "MimeType" varchar(100) NOT NULL,
     "TamanoBytes" bigint NOT NULL,
-    "CreadoEn" timestamp(0) without time zone NOT NULL
-        DEFAULT (CURRENT_TIMESTAMP AT TIME ZONE 'UTC')::timestamp(0),
+    "CreadoEn" timestamp(0) with time zone NOT NULL
+        DEFAULT CURRENT_TIMESTAMP(0),
     CONSTRAINT "FK_Media_Blog"
         FOREIGN KEY ("BlogId") REFERENCES documentos."Blogs" ("Id") ON DELETE SET NULL,
     CONSTRAINT "FK_Media_Usuario"
@@ -114,13 +114,13 @@ CREATE TABLE IF NOT EXISTS documentos."BlogEnlaces" (
     "Token" varchar(64) NOT NULL,
     "CodigoHash" varchar(200),
     "CodigoCifrado" varchar(1000),
-    "ExpiraEn" timestamp(0) without time zone,
+    "ExpiraEn" timestamp(0) with time zone,
     "MaxUsos" integer,
     "Usos" integer NOT NULL DEFAULT 0,
-    "RevocadoEn" timestamp(0) without time zone,
+    "RevocadoEn" timestamp(0) with time zone,
     "CreadoPorId" integer NOT NULL,
-    "CreadoEn" timestamp(0) without time zone NOT NULL
-        DEFAULT (CURRENT_TIMESTAMP AT TIME ZONE 'UTC')::timestamp(0),
+    "CreadoEn" timestamp(0) with time zone NOT NULL
+        DEFAULT CURRENT_TIMESTAMP(0),
     CONSTRAINT "UQ_Enlaces_Token" UNIQUE ("Token"),
     CONSTRAINT "FK_Enlaces_Blog"
         FOREIGN KEY ("BlogId") REFERENCES documentos."Blogs" ("Id") ON DELETE CASCADE,
@@ -138,15 +138,15 @@ CREATE TABLE IF NOT EXISTS documentos."BlogInvitaciones" (
     "Email" varchar(256),
     "Token" varchar(64) NOT NULL,
     "Estado" varchar(20) NOT NULL DEFAULT 'PENDIENTE',
-    "ExpiraEn" timestamp(0) without time zone,
+    "ExpiraEn" timestamp(0) with time zone,
     "CodigoHash" varchar(200),
     "CodigoCifrado" varchar(1000),
     "MaxUsos" integer,
     "Usos" integer NOT NULL DEFAULT 0,
     "InvitadoPorId" integer NOT NULL,
-    "CreadoEn" timestamp(0) without time zone NOT NULL
-        DEFAULT (CURRENT_TIMESTAMP AT TIME ZONE 'UTC')::timestamp(0),
-    "AceptadaEn" timestamp(0) without time zone,
+    "CreadoEn" timestamp(0) with time zone NOT NULL
+        DEFAULT CURRENT_TIMESTAMP(0),
+    "AceptadaEn" timestamp(0) with time zone,
     CONSTRAINT "UQ_Inv_Token" UNIQUE ("Token"),
     CONSTRAINT "FK_Inv_Blog"
         FOREIGN KEY ("BlogId") REFERENCES documentos."Blogs" ("Id") ON DELETE CASCADE,
@@ -174,8 +174,8 @@ CREATE TABLE IF NOT EXISTS documentos."BlogAccesosLog" (
     "Metodo" varchar(20) NOT NULL,
     "Exitoso" boolean NOT NULL,
     "Ip" varchar(45),
-    "CreadoEn" timestamp(0) without time zone NOT NULL
-        DEFAULT (CURRENT_TIMESTAMP AT TIME ZONE 'UTC')::timestamp(0),
+    "CreadoEn" timestamp(0) with time zone NOT NULL
+        DEFAULT CURRENT_TIMESTAMP(0),
     CONSTRAINT "FK_Log_Blog"
         FOREIGN KEY ("BlogId") REFERENCES documentos."Blogs" ("Id") ON DELETE CASCADE
 );

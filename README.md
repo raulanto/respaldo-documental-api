@@ -13,7 +13,7 @@ usuarios, roles y permisos.
 | Área | Tecnología |
 |---|---|
 | Runtime | .NET 10 / ASP.NET Core (controladores) |
-| Base de datos | SQL Server (puerto TCP 1433) |
+| Base de datos | PostgreSQL (puerto TCP 5432) |
 | Acceso a datos | EF Core 10 para todos los módulos |
 | Seguridad | JWT Bearer, refresh tokens rotativos, BCrypt, rate limiting |
 | Validación | FluentValidation y DataAnnotations |
@@ -40,8 +40,8 @@ El detalle de cada carpeta está en [AGENTS.md](./AGENTS.md#4-apartados-en-detal
 ### Requisitos
 
 - .NET SDK 10
-- SQL Server accesible con los esquemas `autentificacion` y `documentos`
-- Docker Engine con Docker Compose (opcional, para iniciar SQL Server localmente)
+- PostgreSQL accesible con los esquemas `autentificacion` y `documentos`
+- Docker Engine con Docker Compose (opcional, para iniciar PostgreSQL localmente)
 
 ### Configuración
 
@@ -53,99 +53,54 @@ repositorio. Lo mismo aplica a `JwtSettings__SecretKey`.
 
 | Clave | Descripción |
 |---|---|
-| `ConnectionStrings:DefaultConnection` | Conexión a SQL Server |
+| `ConnectionStrings:DefaultConnection` | Cadena Npgsql (`Host`, `Port`, `Database`, `Username`, `Password`) |
 | `JwtSettings:SecretKey`, `Issuer`, `Audience`, `ExpirationMinutes` | Configuración del JWT |
 | `JwtSettings:RefreshTokenExpirationDays` | Vigencia del refresh token (por defecto 7 días) |
 | `FileStorage:RutaBase` | Carpeta de archivos, publicada bajo `/uploads` |
 | `FileStorage:BlogMediaPath` | Opcional; por defecto `RutaBase\blog-media` |
 
-La tabla de auditoría debe existir en el esquema `autentificacion` y llamarse
-`auditoriaregistros`.
+La tabla de auditoría debe existir como `autentificacion."AuditoriaRegistros"`.
 
 ### Base de datos
 
-La API **no ejecuta migraciones ni modifica el esquema**: EF Core solo mapea tablas
-existentes. Ejecuta los scripts de `Database/` en este orden:
+La API usa EF Core con el proveedor Npgsql. **No crea ni actualiza el esquema**: en una
+base PostgreSQL nueva ejecuta, en orden, los scripts de
+[`Database/PostgreSQL/`](./Database/PostgreSQL/):
 
-> **PostgreSQL:** [`Database/PostgreSQL/`](./Database/PostgreSQL/) contiene scripts de
-> bootstrap para crear el esquema completo en una base nueva. Ejecuta `001_autentificacion.sql`,
-> `002_documentos.sql` y `003_modulos.sql`, en ese orden. No migran datos desde SQL Server ni
-> actualizan una base PostgreSQL existente: `IF NOT EXISTS` no agrega columnas faltantes.
-> La API todavía no puede conectarse a PostgreSQL; el proveedor y varios mapeos de EF Core
-> siguen dependiendo de SQL Server. No apuntes la API a esta base hasta completar y validar
-> el cambio de proveedor.
+1. `001_autentificacion.sql`
+2. `002_documentos.sql`
+3. `003_modulos.sql`
 
-1. `autentificacion.sql` — usuarios, roles, permisos, refresh tokens y auditoría.
-2. `documentos.sql` — `Blogs`, `Etiquetas`, `BlogEtiquetas`, `BlogMedia`,
-   `BlogEnlaces`, `BlogInvitaciones` y `BlogAccesosLog`.
-3. `documentos_categories_approval.sql` — categorías y registro de validaciones
-   (`BlogAprobaciones`).
-4. `organization_catalogs.sql` — crea áreas/cargos, migra las asignaciones de texto
-   existentes y agrega sus relaciones por ID.
-5. `documents_multiple_audiences.sql` — crea las relaciones de varios destinos y migra
-   el destino único existente.
-6. `blogs_permissions_seed.sql` — agrega los permisos al catálogo
-   `autentificacion.Permisos` (idempotente).
-7. `document_versions_approval_groups.sql` — grupos revisores y control de versiones.
-8. `document_categories_codigos_reglamentos_lineamientos.sql` — categorías `CODIGOS`,
-   `REGLAMENTOS` y `LINEAMIENTOS` con sus permisos (idempotente).
-9. `document_categories_guias_planes_programas.sql` — categorías `GUIAS`, `PLANES` y
-   `PROGRAMAS` con sus permisos (idempotente).
+Los scripts también se aplican automáticamente al inicializar el volumen PostgreSQL vacío
+del Compose local. Son bootstrap para una base nueva, no migran datos desde SQL Server y
+`IF NOT EXISTS` no agrega columnas a una base PostgreSQL existente. Los scripts SQL Server
+originales permanecen en `Database/`; no los ejecutes contra PostgreSQL.
 
-Después asigna los permisos a los roles apropiados mediante las tablas de
-roles/permisos o los endpoints `/api/roles/{id}/permisos/{permisoId}`. En particular:
-`documentos.aprobar`, `areas.editar`, `usuarios.editar`, `roles.editar`,
-`usuarios.roles.editar` y, para los administradores, `documentos.grupos.editar`.
+#### PostgreSQL local con Docker
 
-Para crear la base y aplicar todos los scripts de una vez en una instalación nueva,
-ejecuta desde la raíz del repositorio:
+Si no existe `.env`, cópialo desde `.env.example`; si ya existe, conserva el archivo y
+actualiza sus variables `POSTGRES_*`. Usa una contraseña segura y arranca la base:
 
-```bash
-sqlcmd -S localhost,1433 -U sa -C -i crear_esquema_documentos.sql
+```powershell
+if (-not (Test-Path .env)) { Copy-Item .env.example .env }
+docker compose up -d postgres
+docker compose logs -f postgres
 ```
 
-El script usa SQLCMD, crea `ApiRespaldoDocumental` si no existe y se detiene si ya
-encuentra tablas en esa base para evitar duplicar o alterar datos existentes. Si falla
-durante la ejecución, revisa el error y el estado de la base antes de volver a intentarlo.
+Los scripts se ejecutan solo cuando se crea por primera vez el volumen `postgres_data`.
+Reiniciar el contenedor conserva los datos; no uses `docker compose down -v` salvo que
+quieras borrar la base local.
 
-#### SQL Server local con Docker
+Para conectar la API, establece `ConnectionStrings__DefaultConnection` con el mismo usuario,
+base y contraseña configurados en `.env`. Por ejemplo:
 
-El `Dockerfile` usa la imagen oficial de SQL Server 2022 Developer. Copia `.env.example`
-a `.env`, define una contraseña segura para `MSSQL_SA_PASSWORD` y, si lo deseas, cambia
-`MSSQL_DATABASE` o `MSSQL_PORT`. `.env` está excluido de Git.
-
-```bash
-if [ ! -f .env ]; then cp .env.example .env; fi
-# Edita .env y reemplaza la contraseña de ejemplo.
-docker compose up --build -d
-docker compose logs -f sqlserver
-```
-
-En el primer arranque se crea la base indicada y se aplican los siete scripts en el orden
-anterior. Los datos se conservan en el volumen `sqlserver_data`; reiniciar el contenedor
-no vuelve a ejecutar los scripts. Los archivos `appsettings*.json` contienen valores
-locales de ejemplo; reemplaza sus marcadores mediante variables de entorno. Para iniciar
-la API desde Bash usando el `.env` local:
-
-```bash
-set -a
-. ./.env
-set +a
-export ConnectionStrings__DefaultConnection="Server=localhost,1433;Database=${MSSQL_DATABASE};User Id=sa;Password=${MSSQL_SA_PASSWORD};Encrypt=True;TrustServerCertificate=True"
+```powershell
+$env:ConnectionStrings__DefaultConnection = "Host=localhost;Port=5432;Database=ApiRespaldoDocumental;Username=apirespaldo;Password=REEMPLAZAR"
 dotnet run --launch-profile http
 ```
 
-En despliegues, configura también `ConnectionStrings__DefaultConnection` y
-`JwtSettings__SecretKey` con valores seguros; no uses las claves de ejemplo.
-No elimines el volumen para reiniciar el servicio: borrarlo elimina permanentemente los
-datos de esta base.
-
-> **Actualización de una instalación existente:** haz el cambio en una ventana de
-> mantenimiento con la versión anterior detenida. Se conservan las columnas anteriores y
-> la nueva API mantiene el destino único con el primer elemento para facilitar rollback.
-> La versión anterior no puede representar toda una audiencia múltiple; los destinos
-> completos permanecen en las nuevas tablas de relación. No ejecutes ambas versiones
-> mientras haya escrituras ni elimines esas tablas al revertir.
+En despliegues configura `ConnectionStrings__DefaultConnection` y `JwtSettings__SecretKey`
+mediante variables de entorno o un gestor de secretos; no uses las claves de ejemplo.
 
 ### Ejecutar
 

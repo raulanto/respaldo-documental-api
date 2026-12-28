@@ -33,7 +33,7 @@ public sealed class CreateProyectoLinkRequestValidator : AbstractValidator<Creat
     public CreateProyectoLinkRequestValidator()
     {
         RuleFor(x => x.MaxUsos).GreaterThan(0).When(x => x.MaxUsos.HasValue);
-        RuleFor(x => x.ExpiraEn).GreaterThan(DateTime.UtcNow).When(x => x.ExpiraEn.HasValue);
+        RuleFor(x => x.ExpiraEn).GreaterThan(DateTimeOffset.UtcNow).When(x => x.ExpiraEn.HasValue);
         RuleFor(x => x.Codigo).MaximumLength(128);
         RuleFor(x => x.Codigo).NotEmpty().When(x => x.Codigo is not null);
         RuleFor(x => x.Codigo)
@@ -50,7 +50,7 @@ public sealed class CreateProyectoInvitationRequestValidator : AbstractValidator
             .WithMessage("Indica exactamente un UsuarioId o un Email.");
         RuleFor(x => x.UsuarioId).GreaterThan(0).When(x => x.UsuarioId.HasValue);
         RuleFor(x => x.Email).EmailAddress().MaximumLength(256).When(x => !string.IsNullOrWhiteSpace(x.Email));
-        RuleFor(x => x.ExpiraEn).GreaterThan(DateTime.UtcNow).When(x => x.ExpiraEn.HasValue);
+        RuleFor(x => x.ExpiraEn).GreaterThan(DateTimeOffset.UtcNow).When(x => x.ExpiraEn.HasValue);
         RuleFor(x => x.Codigo)
             .Must(x => !string.IsNullOrWhiteSpace(x))
             .When(x => !string.IsNullOrWhiteSpace(x.Email))

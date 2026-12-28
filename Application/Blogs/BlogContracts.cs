@@ -346,13 +346,13 @@ public sealed record UpdateBlogAudienceRequest(
     /// <summary>Opcional: PRIVADO, INVITADOS o PUBLICO. Si se omite, se conserva la actual.</summary>
     string? Visibilidad = null);
 public sealed record CreateEtiquetaRequest(string Nombre);
-public sealed record CreateBlogLinkRequest(DateTime? ExpiraEn, int? MaxUsos, string? Codigo);
+public sealed record CreateBlogLinkRequest(DateTimeOffset? ExpiraEn, int? MaxUsos, string? Codigo);
 /// <summary>
 /// <c>Codigo</c>: obligatorio si la invitación es por <c>Email</c>; se envía en el correo y se pide al abrirla.
 /// <c>MaxUsos</c>: máximo de lecturas con el token (null = ilimitadas).
 /// </summary>
 public sealed record CreateBlogInvitationRequest(
-    int? UsuarioId, string? Email, DateTime? ExpiraEn, string? Codigo = null, int? MaxUsos = null);
+    int? UsuarioId, string? Email, DateTimeOffset? ExpiraEn, string? Codigo = null, int? MaxUsos = null);
 public sealed record AcceptBlogInvitationRequest(string Token);
 public sealed record BlogQuery(
     int Page = 1,
