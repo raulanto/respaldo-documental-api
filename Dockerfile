@@ -1,12 +1,24 @@
-FROM mcr.microsoft.com/mssql/server:2022-CU26-ubuntu-22.04
+FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
+WORKDIR /src
 
-COPY Database/ /opt/db-init/
-COPY docker/init-db.sh /usr/local/bin/init-db.sh
+COPY ApiRespaldoDocumental.csproj ./
+RUN dotnet restore ApiRespaldoDocumental.csproj
 
-EXPOSE 1433
+COPY . ./
+RUN dotnet publish ApiRespaldoDocumental.csproj \
+    --configuration Release \
+    --no-restore \
+    --output /app/publish \
+    /p:UseAppHost=false
 
-HEALTHCHECK --interval=10s --timeout=5s --start-period=30s --retries=12 \
-  CMD SQLCMDPASSWORD="$MSSQL_SA_PASSWORD" /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -C -b -d "$MSSQL_DATABASE" -Q "IF NOT EXISTS (SELECT 1 FROM sys.extended_properties WHERE class = 0 AND name = N'DockerInitializationComplete') THROW 51000, 'Database initialization incomplete', 1;"
+FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS runtime
+WORKDIR /app
 
-ENTRYPOINT ["/bin/bash", "/usr/local/bin/init-db.sh"]
-CMD ["/opt/mssql/bin/sqlservr"]
+ENV ASPNETCORE_URLS=http://+:8080
+EXPOSE 8080
+
+COPY --from=build /app/publish ./
+RUN mkdir -p /app/logs /app/uploads && chown -R $APP_UID /app/logs /app/uploads
+USER $APP_UID
+
+ENTRYPOINT ["dotnet", "ApiRespaldoDocumental.dll"]

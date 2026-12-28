@@ -31,6 +31,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Content Update="appsettings.example.json" CopyToOutputDirectory="Never" CopyToPublishDirectory="Never" />
+  </ItemGroup>
+
+  <ItemGroup>
     <!-- Logo de los correos (copia reducida de logo-fincrece.png del frontend), embebido como CID. -->
     <EmbeddedResource Include="Resources\Email\logo-fincrece.png" LogicalName="ApiRespaldoDocumental.EmailLogo.png" />
   </ItemGroup>

@@ -33,8 +33,13 @@ dotnet restore
 dotnet build                 # compila; si la API está en ejecución, la copia del .exe falla (MSB3021): detenla antes
 dotnet run --launch-profile http    # http://localhost:5227  (perfil https: https://localhost:7293)
 dotnet publish .\ApiRespaldoDocumental.csproj --configuration Release --output .\publish
+if (-not (Test-Path .env)) { Copy-Item .env.example .env }
+docker compose up --build -d # construye la imagen de la API y levanta API + PostgreSQL
 ```
 
+- Configura `.env` antes de Compose. Los scripts PostgreSQL solo inicializan un volumen
+  nuevo; Compose no migra datos desde SQL Server.
+- `.dockerignore` excluye `.env` y `appsettings*.json` del contexto de construcción.
 - Swagger UI solo se habilita en `Development` (`/swagger`).
 - Health check: `GET /health` (comprueba la conexión a la base mediante EF Core).
 - **No hay proyecto de pruebas.** Verifica los cambios compilando y probando con
@@ -71,6 +76,8 @@ ApiRespaldoDocumental/
 │   └── Repositories/          UsuarioRepository, RefreshTokenRepository (EF Core)
 ├── Common/                    ApiResponse, excepciones HTTP, middleware de errores, paginación
 ├── Database/                  Scripts SQL de esquema, migraciones manuales y seeds
+├── Dockerfile                 Imagen multi-stage de la API; compose.yaml levanta API + PostgreSQL
+├── .env.example               Variables de ejemplo para Compose; el .env local está ignorado por Git
 ├── Properties/launchSettings.json
 ├── API_ENDPOINTS.md           Guía de endpoints (rutas, permisos, cuerpos, ejemplos)
 ├── ApiRespaldoDocumental.http Peticiones de ejemplo para VS Code / Visual Studio
@@ -413,12 +420,14 @@ Al añadir un script nuevo: hazlo idempotente, conserva las columnas antiguas mi
 haya que soportar rollback y documenta su lugar en esta tabla y en el README.
 
 **Bootstrap PostgreSQL:** para una base PostgreSQL nueva, ejecuta en orden
-`Database/PostgreSQL/001_autentificacion.sql`, `002_documentos.sql` y `003_modulos.sql`.
-Incluyen las tablas y permisos de los módulos actuales, pero no migran datos desde SQL Server
-ni alteran columnas faltantes en una base PostgreSQL ya creada (`IF NOT EXISTS` solo omite
-objetos existentes). Los identificadores PascalCase van entre comillas para conservar sus
-nombres. Las tablas de SQL Server permanecen como scripts de referencia; no se ejecutan
-contra PostgreSQL.
+`Database/PostgreSQL/001_autentificacion.sql`, `002_documentos.sql`,
+`003_modulos.sql` y `004_admin_seed.sql`. El último crea el usuario configurado por
+`ADMIN_USERNAME`/`ADMIN_EMAIL`, hashea `ADMIN_PASSWORD` con BCrypt y concede al rol `ADMIN`
+todos los permisos existentes. Compose suministra estos valores mediante `PGOPTIONS`.
+Estos scripts son bootstrap, no migran datos desde SQL Server ni alteran columnas faltantes
+en una base PostgreSQL ya creada (`IF NOT EXISTS` solo omite objetos existentes). Los
+identificadores PascalCase van entre comillas para conservar sus nombres. Las tablas de SQL
+Server permanecen como scripts de referencia; no se ejecutan contra PostgreSQL.
 
 ---
 

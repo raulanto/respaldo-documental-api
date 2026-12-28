@@ -12,7 +12,7 @@ public static class LoggingExtensions
     public static Serilog.ILogger CreateBootstrapLogger() =>
         new LoggerConfiguration()
             .ReadFrom.Configuration(new ConfigurationBuilder()
-                .AddJsonFile("appsettings.json")
+                .AddJsonFile("appsettings.json", optional: true)
                 .AddEnvironmentVariables()
                 .Build())
             .WriteTo.Console()

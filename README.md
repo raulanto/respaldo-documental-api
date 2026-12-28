@@ -39,25 +39,24 @@ El detalle de cada carpeta está en [AGENTS.md](./AGENTS.md#4-apartados-en-detal
 
 ### Requisitos
 
-- .NET SDK 10
-- PostgreSQL accesible con los esquemas `autentificacion` y `documentos`
-- Docker Engine con Docker Compose (opcional, para iniciar PostgreSQL localmente)
+- Docker Engine con Docker Compose para levantar API y PostgreSQL juntos.
+- .NET SDK 10 y PostgreSQL accesible si se ejecuta la API directamente desde el host.
 
 ### Configuración
 
-Las cadenas de conexión se configuran en `appsettings.json` y
-`appsettings.Development.json`; sobrescribe `ConnectionStrings__DefaultConnection` en el
-entorno de despliegue para establecer la instancia, la base de datos y las credenciales.
-Se recomienda definirla como variable de entorno para no guardar contraseñas en el
-repositorio. Lo mismo aplica a `JwtSettings__SecretKey`.
+La configuración puede venir de archivos `appsettings*.json` o variables de entorno.
+Compose pasa la conexión a PostgreSQL y los ajustes JWT a la API desde las variables de
+`.env.example`; el `.dockerignore` evita incluir archivos `appsettings*.json` en la imagen.
+En despliegues, usa variables de entorno o un gestor de secretos, no guardes credenciales
+en el repositorio.
 
 | Clave | Descripción |
 |---|---|
 | `ConnectionStrings:DefaultConnection` | Cadena Npgsql (`Host`, `Port`, `Database`, `Username`, `Password`) |
-| `JwtSettings:SecretKey`, `Issuer`, `Audience`, `ExpirationMinutes` | Configuración del JWT |
-| `JwtSettings:RefreshTokenExpirationDays` | Vigencia del refresh token (por defecto 7 días) |
+| `JwtSettings:SecretKey`, `Issuer`, `Audience`, `ExpirationMinutes`, `RefreshTokenExpirationDays` | Configuración y vigencia del JWT |
 | `FileStorage:RutaBase` | Carpeta de archivos, publicada bajo `/uploads` |
 | `FileStorage:BlogMediaPath` | Opcional; por defecto `RutaBase\blog-media` |
+| `EmailSettings:*` | SMTP opcional; en Docker se configura con las variables `SMTP_*` y `EMAIL_*` de `.env` |
 
 La tabla de auditoría debe existir como `autentificacion."AuditoriaRegistros"`.
 
@@ -70,32 +69,82 @@ base PostgreSQL nueva ejecuta, en orden, los scripts de
 1. `001_autentificacion.sql`
 2. `002_documentos.sql`
 3. `003_modulos.sql`
+4. `004_admin_seed.sql`
 
 Los scripts también se aplican automáticamente al inicializar el volumen PostgreSQL vacío
 del Compose local. Son bootstrap para una base nueva, no migran datos desde SQL Server y
 `IF NOT EXISTS` no agrega columnas a una base PostgreSQL existente. Los scripts SQL Server
 originales permanecen en `Database/`; no los ejecutes contra PostgreSQL.
 
-#### PostgreSQL local con Docker
+`004_admin_seed.sql` crea el rol `ADMIN`, el usuario de `ADMIN_USERNAME` y `ADMIN_EMAIL`,
+hashea `ADMIN_PASSWORD` con BCrypt y concede al rol todos los permisos presentes en
+`autentificacion."Permisos"`. Compose pasa esos valores como opciones de sesión PostgreSQL
+(`PGOPTIONS`). Antes del primer arranque, cambia `ADMIN_PASSWORD` en `.env`; el valor de
+ejemplo se rechaza. Reemplaza también `admin@example.invalid` por el correo del administrador.
+Si `ADMIN_USERNAME` ya existe, se conserva su contraseña y se le asigna el rol `ADMIN`.
 
-Si no existe `.env`, cópialo desde `.env.example`; si ya existe, conserva el archivo y
-actualiza sus variables `POSTGRES_*`. Usa una contraseña segura y arranca la base:
+#### API y PostgreSQL con Docker Compose
+
+`Dockerfile` construye la imagen multi-stage `respaldo-documental-api:local`. Compose
+construye esa imagen y levanta la API junto con PostgreSQL. Copia el archivo de ejemplo
+si no existe `.env`; si ya existe, agrega las variables nuevas del ejemplo. Cambia
+`POSTGRES_PASSWORD`, `ADMIN_PASSWORD` y `JWT_SECRET` por valores propios y arranca los
+servicios:
+
+Usa contraseñas largas y alfanuméricas para `POSTGRES_PASSWORD` y `ADMIN_PASSWORD`
+(evita problemas de interpolación de Compose). `POSTGRES_PASSWORD` se inserta en la cadena
+Npgsql de la API; `JWT_SECRET` debe tener al menos 32 caracteres.
+
+```powershell
+if (-not (Test-Path .env)) { Copy-Item .env.example .env }
+docker compose up --build -d
+docker compose logs -f api postgres
+```
+
+La API queda en `http://localhost:5227` (o el `API_PORT` configurado) y su salud se
+consulta en `/health`; Swagger está habilitado cuando `ASPNETCORE_ENVIRONMENT=Development`.
+La API se conecta a PostgreSQL por el nombre interno `postgres`. Los scripts de
+`Database/PostgreSQL/` se ejecutan solo cuando se crea por primera vez `postgres_data`.
+Los volúmenes `postgres_data`, `api_uploads` y `api_logs` conservan datos, archivos y logs
+al recrear contenedores. No uses `docker compose down -v` salvo que quieras borrarlos.
+
+Para iniciar únicamente la base de datos:
 
 ```powershell
 if (-not (Test-Path .env)) { Copy-Item .env.example .env }
 docker compose up -d postgres
+docker compose ps postgres
 docker compose logs -f postgres
 ```
 
-Los scripts se ejecutan solo cuando se crea por primera vez el volumen `postgres_data`.
-Reiniciar el contenedor conserva los datos; no uses `docker compose down -v` salvo que
-quieras borrar la base local.
+Este comando no construye ni inicia la API. PostgreSQL queda publicado en el puerto
+`POSTGRES_PORT` (5432 por defecto), con la base y el usuario indicados por `POSTGRES_DB`
+y `POSTGRES_USER`. La verificación `docker compose ps postgres` debe mostrar estado
+`healthy`. Para detener solo la base, usa `docker compose stop postgres`; el volumen
+`postgres_data` conserva los datos.
 
-Para conectar la API, establece `ConnectionStrings__DefaultConnection` con el mismo usuario,
-base y contraseña configurados en `.env`. Por ejemplo:
+Aunque solo se inicie PostgreSQL, Compose valida las variables de todos los servicios:
+mantén `JWT_SECRET` y `ADMIN_PASSWORD` definidos en `.env` (usa valores locales, no de
+producción).
+Los scripts de esquema se ejecutan únicamente al crear por primera vez el volumen vacío;
+no uses `docker compose down -v` salvo que quieras borrar la base y sus datos.
+Si el volumen ya estaba inicializado antes de agregar el seed de admin, actualiza el
+contenedor y ejecútalo una vez contra esa base:
 
 ```powershell
-$env:ConnectionStrings__DefaultConnection = "Host=localhost;Port=5432;Database=ApiRespaldoDocumental;Username=apirespaldo;Password=REEMPLAZAR"
+docker compose up -d postgres
+docker compose exec -T postgres sh -c 'psql --username "$POSTGRES_USER" --dbname "$POSTGRES_DB" --set ON_ERROR_STOP=1 --file /docker-entrypoint-initdb.d/004_admin_seed.sql'
+```
+
+Las variables disponibles están documentadas en `.env.example`. SMTP es opcional; para
+habilitarlo establece `EMAIL_ENABLED=true` y configura `SMTP_*`. En despliegues, reemplaza
+los valores locales de ejemplo y protege `.env` como un archivo de secretos.
+
+#### Ejecutar la API desde el host
+
+```powershell
+$env:ConnectionStrings__DefaultConnection = "Host=localhost;Port=5432;Database=ApiRespaldoDocumental;Username=apirespaldo;Password=CAMBIAR"
+$env:JwtSettings__SecretKey = "CAMBIAR_POR_UN_SECRETO_DE_AL_MENOS_32_CARACTERES"
 dotnet run --launch-profile http
 ```
 
